@@ -474,34 +474,7 @@
     {/if}
   </Panel>
 
-  <ContextPacksManager
-    selectedLessonIds={selectedVisibleLessons().map((lesson) => lesson.id)}
-    refreshToken={contextPackRefreshToken}
-  />
-
   <section class="results">
-    {#if lessons.length > 0}
-      <div class="assistant-results-scope">
-        <strong>{$messages.assistantCurrentResults}</strong>
-        <AssistantContextActions
-          request={{
-            lesson_ids: lessons.map((lesson) => lesson.id),
-          }}
-          count={lessons.length}
-          filename="lele-assistant-results.md"
-          testId="assistant-context-results"
-        />
-
-        <AskVaultPanel
-          request={{
-            lesson_ids: lessons.map((lesson) => lesson.id),
-          }}
-          count={lessons.length}
-          testId="ask-vault-results"
-        />
-      </div>
-    {/if}
-
     {#if loading}
       <p class="meta">{$messages.commonLoading}</p>
     {:else if lessons.length === 0}
@@ -520,63 +493,6 @@
             <button type="button" class="delete-action" onclick={openBulkDeleteDialog}>
               {$messages.bulkDeleteSelected}
             </button>
-          </div>
-
-          <div
-            class="context-pack-create"
-            data-testid="context-pack-create"
-          >
-            <label>
-              <FieldLabel label={$messages.contextPackNameLabel} />
-              <input
-                bind:value={contextPackName}
-                placeholder={$messages.contextPackNamePlaceholder}
-              />
-            </label>
-            <Button
-              type="button"
-              variant="secondary"
-              size="compact"
-              class="lele-secondary-button"
-              disabled={contextPackCreating || !contextPackName.trim()}
-              onclick={createContextPackFromSelection}
-            >
-              {contextPackCreating
-                ? $messages.contextPackCreating
-                : $messages.contextPackCreate}
-            </Button>
-          </div>
-
-          {#if contextPackNotice}
-            <FormStatus
-              message={contextPackNotice}
-              tone="success"
-              style="--giu-form-status-padding: var(--space-2) var(--space-3)"
-            />
-          {/if}
-
-          <div class="assistant-selected-scope">
-            <strong>{$messages.assistantSelectedResults}</strong>
-            <AssistantContextActions
-              request={{
-                lesson_ids: selectedVisibleLessons().map(
-                  (lesson) => lesson.id,
-                ),
-              }}
-              count={selectedIds.size}
-              filename="lele-assistant-selected.md"
-              testId="assistant-context-selected"
-            />
-
-            <AskVaultPanel
-              request={{
-                lesson_ids: selectedVisibleLessons().map(
-                  (lesson) => lesson.id,
-                ),
-              }}
-              count={selectedIds.size}
-              testId="ask-vault-selected"
-            />
           </div>
         {/if}
       </div>
@@ -655,6 +571,94 @@
       {/each}
     {/if}
   </section>
+
+  <div class="secondary-tools">
+    {#if lessons.length > 0}
+      <div class="assistant-results-scope">
+        <strong>{$messages.assistantCurrentResults}</strong>
+        <AssistantContextActions
+          request={{
+            lesson_ids: lessons.map((lesson) => lesson.id),
+          }}
+          count={lessons.length}
+          filename="lele-assistant-results.md"
+          testId="assistant-context-results"
+        />
+
+        <AskVaultPanel
+          request={{
+            lesson_ids: lessons.map((lesson) => lesson.id),
+          }}
+          count={lessons.length}
+          testId="ask-vault-results"
+        />
+      </div>
+    {/if}
+
+    {#if selectedIds.size > 0}
+      <div
+        class="context-pack-create"
+        data-testid="context-pack-create"
+      >
+        <label>
+          <FieldLabel label={$messages.contextPackNameLabel} />
+          <input
+            bind:value={contextPackName}
+            placeholder={$messages.contextPackNamePlaceholder}
+          />
+        </label>
+        <Button
+          type="button"
+          variant="secondary"
+          size="compact"
+          class="lele-secondary-button"
+          disabled={contextPackCreating || !contextPackName.trim()}
+          onclick={createContextPackFromSelection}
+        >
+          {contextPackCreating
+            ? $messages.contextPackCreating
+            : $messages.contextPackCreate}
+        </Button>
+      </div>
+
+      {#if contextPackNotice}
+        <FormStatus
+          message={contextPackNotice}
+          tone="success"
+          style="--giu-form-status-padding: var(--space-2) var(--space-3)"
+        />
+      {/if}
+
+      <div class="assistant-selected-scope">
+        <strong>{$messages.assistantSelectedResults}</strong>
+        <AssistantContextActions
+          request={{
+            lesson_ids: selectedVisibleLessons().map(
+              (lesson) => lesson.id,
+            ),
+          }}
+          count={selectedIds.size}
+          filename="lele-assistant-selected.md"
+          testId="assistant-context-selected"
+        />
+
+        <AskVaultPanel
+          request={{
+            lesson_ids: selectedVisibleLessons().map(
+              (lesson) => lesson.id,
+            ),
+          }}
+          count={selectedIds.size}
+          testId="ask-vault-selected"
+        />
+      </div>
+    {/if}
+    <ContextPacksManager
+      selectedLessonIds={selectedVisibleLessons().map((lesson) => lesson.id)}
+      refreshToken={contextPackRefreshToken}
+    />
+
+  </div>
 </div>
 
 <DeleteLessonDialog
@@ -670,14 +674,31 @@
 />
 
 <style>
+  .browse :global(:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  input::placeholder { color: var(--muted); opacity: 1; }
+
+  .secondary-tools :global(input), .secondary-tools :global(textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .secondary-tools { display: grid; gap: var(--space-3); min-width: 0; }
+  .results, .lesson-result, .selection-controls { min-width: 0; }
+  .lesson-selection span { overflow-wrap: anywhere; }
+  input, select { min-width: 0; max-width: 100%; }
+
   .browse {
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: grid;
     gap: 16px;
   }
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
     gap: 12px;
   }
 
@@ -691,7 +712,7 @@
   input,
   select {
     padding: 8px 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--color-text-muted);
     border-radius: 8px;
     background: white;
     color: var(--text);

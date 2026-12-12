@@ -408,6 +408,7 @@ export const it = {
   editorSaveVault: "Salva nel vault",
   editorCheckSimilarity: "Verifica similarità",
   editorCheckingSimilarity: "Verifica in corso…",
+  editorAdvancedMetadata: "Metadati avanzati",
   editorAdvancedOptions: "Opzioni avanzate",
   editorMaximumResults: "Risultati massimi",
   editorMinimumSimilarity: "Similarità minima",

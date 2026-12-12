@@ -321,6 +321,7 @@
         <span>{$messages.languageLabel}</span>
         <select
           id="lele-manager-language"
+          aria-label={$messages.languageLabel}
           data-testid="language-control"
           value={$locale}
           onchange={(event) => setLocale(event.currentTarget.value)}
@@ -853,6 +854,8 @@
     }
 
     .global-header {
+      /* Mobile navigation is in document flow below the header. */
+      position: static;
       flex-wrap: wrap;
       gap: 8px;
       padding: 10px;
