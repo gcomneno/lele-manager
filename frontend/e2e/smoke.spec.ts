@@ -7,7 +7,7 @@ test.describe('GUI smoke', () => {
 
     const firstCard = page.locator('.lesson-card').first()
     await expect(firstCard).toBeVisible({ timeout: 15_000 })
-    const lessonId = (await firstCard.locator('strong').textContent())?.trim()
+    const lessonId = (await firstCard.locator('.lesson-id').textContent())?.trim()
     expect(lessonId).toBeTruthy()
 
     await firstCard.click()
@@ -55,7 +55,7 @@ test.describe('GUI smoke', () => {
 
     await expect(checkButton).toBeDisabled()
 
-    const advancedOptions = editorPanel.locator('details')
+    const advancedOptions = page.getByTestId('editor-similarity-options')
     await expect(advancedOptions).not.toHaveAttribute('open', '')
     await expect(
       editorPanel.getByLabel('Maximum results'),

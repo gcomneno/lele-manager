@@ -10,6 +10,13 @@ async function mockOptions(page: Page) {
   await page.route('**/editor/metadata-options', route => route.fulfill({ json: options }))
 }
 
+async function openAdvancedMetadata(page: Page) {
+  const disclosure = page.getByTestId('editor-advanced-metadata')
+  if (!(await disclosure.evaluate(element => (element as HTMLDetailsElement).open))) {
+    await disclosure.locator('summary').click()
+  }
+}
+
 function watchWrites(page: Page) {
   const payloads: unknown[] = []
   page.on('request', request => {
@@ -77,6 +84,7 @@ test('new lessons author active lifecycle explicitly and no supersession', async
 
   await page.goto('/app/#/editor')
 
+  await openAdvancedMetadata(page)
   await expect(page.getByLabel('Lifecycle')).toHaveValue('active')
   await expect(page.getByLabel('Superseded by')).toHaveValue('')
 
@@ -170,6 +178,7 @@ test('Importance exposes exactly 1..5 and serializes the low endpoint', async ({
   const writes = watchWrites(page)
   await page.route('**/vault/lessons', async route => route.fulfill({ status: 201, json: { id: 'importance/test', ...(route.request().postDataJSON() as object) } }))
   await page.goto('/app/#/editor')
+  await openAdvancedMetadata(page)
   const importance = page.getByLabel('Importance')
   await expect(importance).toHaveValue('3')
   expect(await importance.locator('option').evaluateAll(items => items.map(item => item.getAttribute('value')))).toEqual(['1', '2', '3', '4', '5'])
@@ -186,6 +195,7 @@ test('Importance serializes the high endpoint', async ({ page }) => {
   const writes = watchWrites(page)
   await page.route('**/vault/lessons', async route => route.fulfill({ status: 201, json: { id: 'importance/high', ...(route.request().postDataJSON() as object) } }))
   await page.goto('/app/#/editor')
+  await openAdvancedMetadata(page)
   await page.getByLabel('Importance').selectOption('5')
   await page.getByLabel('Topic').fill('topic-five')
   await fillRequiredBody(page)
@@ -199,6 +209,7 @@ test('tampered Importance values are rejected before writing', async ({ page }) 
   const writes = watchWrites(page)
   await page.route('**/vault/lessons', route => route.fulfill({ status: 500, body: 'unexpected write' }))
   await page.goto('/app/#/editor')
+  await openAdvancedMetadata(page)
   const importance = page.getByLabel('Importance')
   await page.getByLabel('Topic').fill('invalid-topic')
   await fillRequiredBody(page)
@@ -241,6 +252,7 @@ test('edit mode preserves uncatalogued metadata until an explicit update', async
   await page.goto('/app/#/editor/legacy-special')
   await expect(page.getByLabel('Topic')).toHaveValue('legacy-special')
   await expect(page.getByLabel('Source')).toHaveValue('old-import')
+  await openAdvancedMetadata(page)
   await expect(page.getByLabel('Importance')).toHaveValue('4')
   await expect(page.getByRole('button', { name: 'Remove tag: RareTag' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Remove tag: AnotherTag' })).toBeVisible()
@@ -281,6 +293,7 @@ test('edit mode hydrates lifecycle and can explicitly clear lifecycle metadata',
 
   await page.goto('/app/#/editor/legacy%2Fdeprecated')
 
+  await openAdvancedMetadata(page)
   await expect(page.getByLabel('Lifecycle')).toHaveValue('deprecated')
   await expect(page.getByLabel('Superseded by')).toHaveValue('legacy/replacement')
   expect(writes).toHaveLength(0)
@@ -304,9 +317,9 @@ test('edit mode hydrates lifecycle and can explicitly clear lifecycle metadata',
   await expect(page).toHaveURL(
     /#\/editor\/legacy%2Fdeprecated$/,
   )
+  await openAdvancedMetadata(page)
   await expect(page.getByLabel('Lifecycle')).toHaveValue('deprecated')
   await expect(page.getByLabel('Superseded by')).toHaveValue('legacy/replacement')
-
   await page.getByLabel('Lifecycle').selectOption('active')
   await page.getByLabel('Superseded by').fill('')
   await page.getByRole('button', { name: 'Save to vault' }).click()
@@ -333,6 +346,7 @@ test('new lessons can author an explicit review interval', async ({ page }) => {
 
   await page.goto('/app/#/editor')
   await page.getByLabel('Topic').fill('review-interval')
+  await openAdvancedMetadata(page)
   await page.getByLabel('Review interval (days)').fill('180')
   await fillRequiredBody(page)
   await page.getByRole('button', { name: 'Save to vault' }).click()
@@ -383,6 +397,7 @@ test('edit mode hydrates and can explicitly clear the review interval', async ({
 
   await page.goto(`/app/#/editor/${encoded}`)
 
+  await openAdvancedMetadata(page)
   const reviewInterval = page.getByLabel('Review interval (days)')
   await expect(reviewInterval).toHaveValue('180')
   expect(writes).toHaveLength(0)
@@ -409,6 +424,7 @@ test('invalid review intervals are rejected before writing', async ({ page }) =>
   await page.getByLabel('Topic').fill('review-interval')
   await fillRequiredBody(page)
 
+  await openAdvancedMetadata(page)
   const reviewInterval = page.getByLabel('Review interval (days)')
 
   for (const invalid of ['0', '3651']) {
@@ -477,6 +493,8 @@ test('edit mode explicitly adds and removes typed relationships and sends the co
 
   await page.goto(`/app/#/editor/${encoded}`)
 
+  await page.getByTestId('editor-relationships').locator('summary').click()
+
   await expect(
     page.getByRole('button', {
       name: 'Remove relationship: Extends knowledge/base',
@@ -541,6 +559,7 @@ test('Italian metadata labels localize without changing author-controlled values
   await page.getByLabel('Language').selectOption('it')
   await expect(page.getByPlaceholder('Scegli o scrivi un topic')).toBeVisible()
   await expect(page.getByPlaceholder('Aggiungi un tag')).toBeVisible()
+  await openAdvancedMetadata(page)
   await expect(page.getByLabel('Importanza').locator('option').first()).toHaveText('1 Bassa')
   await expect(page.getByLabel('Intervallo revisione (giorni)')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Rimuovi tag: pytest' })).toBeVisible()

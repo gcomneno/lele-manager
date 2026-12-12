@@ -679,7 +679,7 @@ test.describe('GUI localization', () => {
       page.locator('.similar-panel'),
     ).toHaveCount(0)
 
-    const advancedOptions = page.locator('.editor-pane details')
+    const advancedOptions = page.getByTestId('editor-similarity-options')
     await expect(advancedOptions.locator('summary')).toHaveText(
       'Advanced options',
     )

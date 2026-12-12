@@ -31,6 +31,10 @@
 
   let { id }: Props = $props()
 
+  let advancedMetadata: HTMLDetailsElement | undefined = $state()
+  let topicInput: HTMLInputElement | undefined = $state()
+  let bodyInput: HTMLTextAreaElement | undefined = $state()
+
   // New lessons start without a topic: topic is required, but never inferred.
   let topic = $state('')
   let source = $state('note')
@@ -84,6 +88,25 @@
 
   let topK = $state(5)
   let minScore = $state(0.1)
+
+  // Presentation only: expose and focus the field identified by validation.
+  async function saveWithValidationFocus() {
+    await save()
+    if (saveTone !== 'error' || !saveMsg) return
+    if (saveMsg === $messages.editorTopicRequired) topicInput?.focus()
+    else if (saveMsg === $messages.editorBodyRequired) bodyInput?.focus()
+    else if (
+      saveMsg === $messages.editorImportanceInvalid
+      || saveMsg === $messages.editorReviewIntervalInvalid
+    ) {
+      if (advancedMetadata) {
+        advancedMetadata.open = true
+        const selector = saveMsg === $messages.editorImportanceInvalid
+          ? 'select' : 'input[type="number"]'
+        advancedMetadata.querySelector<HTMLElement>(selector)?.focus()
+      }
+    }
+  }
 
   function relationshipLabel(type: LessonRelationshipType): string {
     switch (type) {
@@ -484,53 +507,12 @@
       : $messages.editorNewTitle}
     class="editor-pane"
   >
-    {#snippet actions()}
-      <Button
-        variant="secondary"
-        size="compact"
-        onclick={checkSimilarity}
-        disabled={
-          saving ||
-          similarLoading ||
-          suggestionSeed().length < 12
-        }
-      >
-        {similarLoading
-          ? $messages.editorCheckingSimilarity
-          : $messages.editorCheckSimilarity}
-      </Button>
-
-      <Button
-        size="compact"
-        onclick={save}
-        disabled={saving}
-      >
-        {saving
-          ? $messages.editorSaving
-          : $messages.editorSaveVault}
-      </Button>
-
-      {#if id && loadedLesson}
-        <button
-          type="button"
-          class="delete-action"
-          onclick={() => { deleteTarget = loadedLesson }}
-        >{$messages.deleteLessonDelete}</button>
-      {/if}
-    {/snippet}
-
+    <div class="editor-workspace">
+      <div class="editor-fields">
     {#if loadError}
       <FormStatus
         message={loadError}
         tone="error"
-        style="--giu-form-status-padding: var(--space-2) var(--space-3)"
-      />
-    {/if}
-
-    {#if saveMsg}
-      <FormStatus
-        message={saveMsg}
-        tone={saveTone}
         style="--giu-form-status-padding: var(--space-2) var(--space-3)"
       />
     {/if}
@@ -551,20 +533,32 @@
       />
     {/if}
 
-    <div class="meta-grid">
-      {#if id}
-        <label>
-          <FieldLabel label="ID" />
-          <input
-            value={lessonId}
-            readonly
-          />
-        </label>
-      {/if}
+    <label class="wide">
+      <FieldLabel label={$messages.fieldTitle} />
+      <input
+        bind:value={title}
+        oninput={invalidateSimilarity}
+      />
+    </label>
+    <label class="body-label">
+      <FieldLabel label={$messages.editorBodyLabel} />
+      <textarea
+        bind:this={bodyInput}
+        rows="10"
+        bind:value={body}
+        oninput={invalidateSimilarity}
+        placeholder={$messages.editorBodyPlaceholder}
+      ></textarea>
+    </label>
 
-      <label>
-        <FieldLabel label={$messages.fieldTopic} />
+    <div class="meta-grid">
+      <div class="metadata-field">
+        <label for="editor-topic"><FieldLabel label={$messages.fieldTopic} /></label>
         <input
+          id="editor-topic"
+          bind:this={topicInput}
+          aria-required="true"
+          aria-describedby={topic.trim() && !metadataOptions.topics.some((option) => normalized(option.value) === normalized(topic)) ? 'editor-new-topic' : undefined}
           bind:value={topic}
           list="known-topics"
           placeholder={$messages.editorTopicPlaceholder}
@@ -576,13 +570,14 @@
           {/each}
         </datalist>
         {#if topic.trim() && !metadataOptions.topics.some((option) => normalized(option.value) === normalized(topic))}
-          <span class="new-value">{$messages.editorUseNewTopic}: {topic.trim()}</span>
+          <span id="editor-new-topic" class="new-value">{$messages.editorUseNewTopic}: {topic.trim()}</span>
         {/if}
-      </label>
+      </div>
 
-      <label>
-        <FieldLabel label={$messages.fieldSource} />
+      <div class="metadata-field">
+        <label for="editor-source"><FieldLabel label={$messages.fieldSource} /></label>
         <input
+          id="editor-source"
           bind:value={source}
           list="known-sources"
           placeholder={$messages.editorSourcePlaceholder}
@@ -593,67 +588,110 @@
             <option value={option.value}>{option.value} ({option.count})</option>
           {/each}
         </datalist>
-      </label>
+      </div>
 
       <label>
-        <FieldLabel label={$messages.fieldImportance} />
-        <select bind:value={importance} onchange={invalidateSimilarity} aria-label={$messages.fieldImportance}>
-          <option value={1}>1 {$messages.editorImportanceLow}</option>
-          <option value={2}>2</option>
-          <option value={3}>3 {$messages.editorImportanceNormal}</option>
-          <option value={4}>4</option>
-          <option value={5}>5 {$messages.editorImportanceHigh}</option>
-        </select>
+        <FieldLabel label={$messages.fieldTags} />
+        <div class="tag-input">
+          {#each tags as tag, index}
+            <span class="tag-chip">{tag}<button type="button" aria-label={`${$messages.editorRemoveTag}: ${tag}`} onclick={() => removeTag(index)}>×</button></span>
+          {/each}
+          <input
+            bind:value={tagDraft}
+            list="known-tags"
+            placeholder={$messages.editorTagsPlaceholder}
+            onkeydown={onTagKeydown}
+          />
+          <button type="button" class="add-tag" onclick={() => addTag()}>{$messages.editorAddTag}</button>
+        </div>
+        <datalist id="known-tags">
+          {#each metadataOptions.tags.filter((option) => normalized(option.value) !== normalized(topic)) as option}
+            <option value={option.value}>{option.value} ({option.count})</option>
+          {/each}
+        </datalist>
       </label>
+    </div>
 
-      <label>
-        <FieldLabel label={$messages.editorLifecycle} />
-        <select
-          bind:value={lifecycle}
-          aria-label={$messages.editorLifecycle}
-        >
-          <option value="active">{$messages.lifecycleActive}</option>
-          <option value="review-needed">{$messages.lifecycleReviewNeeded}</option>
-          <option value="deprecated">{$messages.lifecycleDeprecated}</option>
-          <option value="archived">{$messages.lifecycleArchived}</option>
-        </select>
-      </label>
+    <details bind:this={advancedMetadata} class="advanced-options" data-testid="editor-advanced-metadata">
+      <summary>{$messages.editorAdvancedMetadata}</summary>
+      <div class="meta-grid disclosure-content">
+        {#if id}
+          <label>
+            <FieldLabel label="ID" />
+            <input
+              value={lessonId}
+              readonly
+            />
+          </label>
+        {/if}
 
-      <label>
-        <FieldLabel label={$messages.fieldDate} />
-        <input
-          bind:value={date}
-          oninput={invalidateSimilarity}
-        />
-      </label>
+        <label>
+          <FieldLabel label={$messages.fieldImportance} />
+          <select bind:value={importance} onchange={invalidateSimilarity} aria-label={$messages.fieldImportance}>
+            <option value={1}>1 {$messages.editorImportanceLow}</option>
+            <option value={2}>2</option>
+            <option value={3}>3 {$messages.editorImportanceNormal}</option>
+            <option value={4}>4</option>
+            <option value={5}>5 {$messages.editorImportanceHigh}</option>
+          </select>
+        </label>
 
-      <label>
-        <FieldLabel label={$messages.editorReviewInterval} />
-        <input
-          type="number"
-          min="1"
-          max="3650"
-          step="1"
-          bind:value={reviewIntervalDays}
-          aria-label={$messages.editorReviewInterval}
-        />
-        <span class="field-help">
-          {$messages.editorReviewIntervalHelp}
-        </span>
-      </label>
+        <label>
+          <FieldLabel label={$messages.editorLifecycle} />
+          <select
+            bind:value={lifecycle}
+            aria-label={$messages.editorLifecycle}
+          >
+            <option value="active">{$messages.lifecycleActive}</option>
+            <option value="review-needed">{$messages.lifecycleReviewNeeded}</option>
+            <option value="deprecated">{$messages.lifecycleDeprecated}</option>
+            <option value="archived">{$messages.lifecycleArchived}</option>
+          </select>
+        </label>
 
-      <label class="wide">
-        <FieldLabel label={$messages.editorSupersededBy} />
-        <input
-          bind:value={supersededBy}
-          placeholder={$messages.editorSupersededByPlaceholder}
-          autocomplete="off"
-        />
-        <span class="field-help">
-          {$messages.editorSupersededByHelp}
-        </span>
-      </label>
+        <label>
+          <FieldLabel label={$messages.fieldDate} />
+          <input
+            bind:value={date}
+            oninput={invalidateSimilarity}
+          />
+        </label>
 
+        <div class="metadata-field">
+          <label for="editor-review-interval"><FieldLabel label={$messages.editorReviewInterval} /></label>
+          <input
+            id="editor-review-interval"
+            aria-describedby="editor-review-interval-help"
+            type="number"
+            min="1"
+            max="3650"
+            step="1"
+            bind:value={reviewIntervalDays}
+            aria-label={$messages.editorReviewInterval}
+          />
+          <span id="editor-review-interval-help" class="field-help">
+            {$messages.editorReviewIntervalHelp}
+          </span>
+        </div>
+
+        <div class="metadata-field wide">
+          <label for="editor-superseded-by"><FieldLabel label={$messages.editorSupersededBy} /></label>
+          <input
+            id="editor-superseded-by"
+            aria-describedby="editor-superseded-by-help"
+            bind:value={supersededBy}
+            placeholder={$messages.editorSupersededByPlaceholder}
+            autocomplete="off"
+          />
+          <span id="editor-superseded-by-help" class="field-help">
+            {$messages.editorSupersededByHelp}
+          </span>
+        </div>
+      </div>
+    </details>
+
+    <details class="advanced-options" data-testid="editor-relationships">
+      <summary>{$messages.editorRelationships}</summary>
       <section
         class="relationship-editor wide"
         aria-label={$messages.editorRelationships}
@@ -714,48 +752,9 @@
           </div>
         {/each}
       </section>
+    </details>
 
-      <label>
-        <FieldLabel label={$messages.fieldTags} />
-        <div class="tag-input">
-          {#each tags as tag, index}
-            <span class="tag-chip">{tag}<button type="button" aria-label={`${$messages.editorRemoveTag}: ${tag}`} onclick={() => removeTag(index)}>×</button></span>
-          {/each}
-          <input
-            bind:value={tagDraft}
-            list="known-tags"
-            placeholder={$messages.editorTagsPlaceholder}
-            onkeydown={onTagKeydown}
-          />
-          <button type="button" class="add-tag" onclick={() => addTag()}>{$messages.editorAddTag}</button>
-        </div>
-        <datalist id="known-tags">
-          {#each metadataOptions.tags.filter((option) => normalized(option.value) !== normalized(topic)) as option}
-            <option value={option.value}>{option.value} ({option.count})</option>
-          {/each}
-        </datalist>
-      </label>
-
-      <label class="wide">
-        <FieldLabel label={$messages.fieldTitle} />
-        <input
-          bind:value={title}
-          oninput={invalidateSimilarity}
-        />
-      </label>
-    </div>
-
-    <label class="body-label">
-      <FieldLabel label={$messages.editorBodyLabel} />
-      <textarea
-        rows="16"
-        bind:value={body}
-        oninput={invalidateSimilarity}
-        placeholder={$messages.editorBodyPlaceholder}
-      ></textarea>
-    </label>
-
-    <details class="advanced-options">
+    <details class="advanced-options" data-testid="editor-similarity-options">
       <summary>{$messages.editorAdvancedOptions}</summary>
 
       <div class="suggest-controls">
@@ -783,6 +782,51 @@
         </label>
       </div>
     </details>
+    </div>
+    <div class="editor-save-bar" data-testid="editor-save-bar">
+      {#if saveMsg}
+        <FormStatus
+          message={saveMsg}
+          tone={saveTone}
+          style="--giu-form-status-padding: var(--space-2) var(--space-3)"
+        />
+      {/if}
+      <div class="editor-actions">
+        <Button
+          variant="secondary"
+          size="compact"
+          onclick={checkSimilarity}
+          disabled={
+            saving ||
+            similarLoading ||
+            suggestionSeed().length < 12
+          }
+        >
+          {similarLoading
+            ? $messages.editorCheckingSimilarity
+            : $messages.editorCheckSimilarity}
+        </Button>
+
+        <Button
+          size="compact"
+          onclick={saveWithValidationFocus}
+          disabled={saving}
+        >
+          {saving
+            ? $messages.editorSaving
+            : $messages.editorSaveVault}
+        </Button>
+
+        {#if id && loadedLesson}
+          <button
+            type="button"
+            class="delete-action"
+            onclick={() => { deleteTarget = loadedLesson }}
+          >{$messages.deleteLessonDelete}</button>
+        {/if}
+      </div>
+    </div>
+    </div>
   </Panel>
 
   {#if similarSearched}
@@ -816,22 +860,66 @@
 <style>
   .editor-layout {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
     align-items: start;
   }
+
+  /* Reserve an action row; scrolling fields cannot pass behind Save. */
+  .editor-workspace {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 12rem);
+    min-height: 0;
+  }
+
+  .editor-fields {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding: var(--space-2);
+    scroll-padding-block: var(--space-2);
+  }
+
+  .editor-save-bar {
+    flex-shrink: 0;
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: var(--elevation-1);
+  }
+
+  .editor-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  .disclosure-content { margin-top: var(--space-2); }
+  .editor-layout :global(input), .editor-layout :global(select),
+  .editor-layout :global(textarea), summary { scroll-margin-block: 8rem; }
+  label, .tag-input, .relationship-input { min-width: 0; }
+  input, select, textarea { min-width: 0; max-width: 100%; }
+  .tag-chip { max-width: 100%; overflow-wrap: anywhere; }
+  .relationship-input input { min-width: 0; }
+  summary { padding-block: var(--space-2); }
+
+  .editor-layout :global(:focus-visible) {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 
   .meta-grid {
     display: grid;
     grid-template-columns: repeat(
       auto-fit,
-      minmax(140px, 1fr)
+      minmax(min(100%, 140px), 1fr)
     );
     gap: 10px;
     margin-bottom: 12px;
   }
 
-  label {
+  label, .metadata-field {
     display: grid;
     gap: 4px;
     color: var(--muted);
@@ -848,7 +936,7 @@
     box-sizing: border-box;
     width: 100%;
     padding: 8px 10px;
-    border: 1px solid var(--border);
+    border: 1px solid var(--color-text-muted);
     border-radius: 8px;
     color: var(--text);
     background: white;
@@ -886,12 +974,12 @@
     width: auto;
   }
   .tag-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: #f0ebe3; padding: 3px 7px; color: var(--text); }
-  .tag-chip button, .add-tag, .topic-suggestion button { border: 0; border-radius: 6px; background: var(--accent); color: white; cursor: pointer; padding: 3px 7px; }
+  .tag-chip button, .add-tag, .topic-suggestion button { border: 0; border-radius: 6px; background: var(--color-brand-700); color: white; cursor: pointer; padding: 3px 7px; }
   .tag-chip button { padding: 0 4px; }
   .topic-suggestion { padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fffdf9; }
 
   .body-label {
-    margin-top: 8px;
+    margin-block: 8px 12px;
   }
 
   .advanced-options {
@@ -916,7 +1004,7 @@
 
   @media (max-width: 900px) {
     .editor-layout {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .suggest-controls {

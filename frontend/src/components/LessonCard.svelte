@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { messages } from '../lib/i18n'
   import type {
     Lesson,
     LessonLifecycleState,
@@ -42,7 +43,10 @@
   {onclick}
 >
   <div class="top">
-    <strong>{lesson.id}</strong>
+    <strong class="lesson-title">{lesson.title?.trim() || $messages.deleteLessonUntitled}</strong>
+  </div>
+  <div class="meta lesson-id">{lesson.id}</div>
+  <div class="top">
     <span class="meta">{lesson.topic ?? '—'}</span>
   </div>
 
@@ -56,7 +60,7 @@
   {/if}
 
   <div class="meta row">
-    <span>importance {lesson.importance ?? '?'}</span>
+    <span>{$messages.fieldImportance} {lesson.importance ?? '?'}</span>
     <span>{lesson.source ?? '—'}</span>
     <span>{lesson.date ?? ''}</span>
   </div>
@@ -66,6 +70,9 @@
 <style>
   .lesson-card {
     width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--text);
     text-align: left;
     border: 1px solid var(--border);
     background: var(--surface);
@@ -83,6 +90,9 @@
   .lesson-card.non-active {
     border-width: 2px;
   }
+
+  .lesson-title { font-size: var(--font-size-lg); line-height: 1.3; }
+  .lesson-id { font-family: var(--font-mono); margin-bottom: var(--space-1); }
 
   .top {
     display: flex;

@@ -396,6 +396,7 @@ export const en = {
   editorSaveVault: "Save to vault",
   editorCheckSimilarity: "Check similarity",
   editorCheckingSimilarity: "Checking similarity…",
+  editorAdvancedMetadata: "Advanced metadata",
   editorAdvancedOptions: "Advanced options",
   editorMaximumResults: "Maximum results",
   editorMinimumSimilarity: "Minimum similarity",
