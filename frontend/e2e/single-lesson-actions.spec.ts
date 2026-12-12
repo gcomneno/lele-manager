@@ -118,6 +118,7 @@ test('Browse actions target the exact card and confirm before deleting', async (
 
   await target.getByRole('button', { name: 'Modify' }).click()
   await expect(page).toHaveURL(new RegExp(encodeURIComponent(second.id)))
+  await page.getByTestId('editor-advanced-metadata').locator('summary').click()
   await expect(
     page.getByRole('textbox', { name: 'ID', exact: true }),
   ).toHaveValue(second.id)
