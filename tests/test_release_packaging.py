@@ -1,3 +1,4 @@
+import re
 import runpy
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,10 +37,13 @@ def test_ci_and_release_share_artifact_build_entrypoint() -> None:
 def test_release_workflow_prepares_node_before_build() -> None:
     release = read(".github/workflows/release.yml")
 
-    node_position = release.index("actions/setup-node@v6")
+    node_setup = re.search(
+        r"^[ \t]*uses: actions/setup-node@[0-9a-f]{40} # v6[ \t]*$", release, re.M
+    )
+    assert node_setup is not None
     build_position = release.index(BUILD_COMMAND)
 
-    assert node_position < build_position
+    assert node_setup.start() < build_position
     assert 'node-version: "22"' in release
 
 
@@ -120,7 +124,11 @@ def test_tag_release_publishes_exact_native_version_assets() -> None:
     release = read(".github/workflows/release.yml")
 
     assert "github-release:" in release
-    assert "actions/download-artifact@v7" in release
+    assert re.search(
+        r"^[ \t]*uses: actions/download-artifact@[0-9a-f]{40} # v7[ \t]*$",
+        release,
+        re.M,
+    )
     assert "pattern: lele-manager-*" in release
     assert "merge-multiple: true" in release
     assert 'version="${GITHUB_REF_NAME#v}"' in release
