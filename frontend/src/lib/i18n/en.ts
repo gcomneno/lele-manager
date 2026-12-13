@@ -525,6 +525,12 @@ export const en = {
   vaultTransferMoveWarning:
     "Move deletes each source lesson only after its destination canonical success.",
   vaultTransferSelectLessons: "Select approved lessons",
+  vaultTransferFilter: "Find lessons by name, ID, or path",
+  vaultTransferSelectionCount: "Selected: {count} · Shown: {visible}",
+  vaultTransferEmpty: "No approved lessons in this Vault.",
+  vaultTransferNoMatches: "No lessons match your search.",
+  vaultTransferSelectVisible: "Select shown lessons",
+  vaultTransferClearVisible: "Deselect shown lessons",
   vaultTransferPreview: "Validate and preview transfer",
   vaultTransferPreviewing: "Validating transfer…",
   vaultTransferPreviewTitle: "Transfer preview",

@@ -40,6 +40,16 @@
   let transferOperation = $state<VaultTransferOperation>('merge')
   let transferLessons = $state<VaultTransferSourceLesson[]>([])
   let selectedTransferLessonIds = $state<string[]>([])
+  let transferFilter = $state('')
+  let selectedTransferSet = $derived(new Set(selectedTransferLessonIds))
+  let filteredTransferLessons = $derived.by(() => {
+    const query = transferFilter.trim().toLocaleLowerCase()
+    return query ? transferLessons.filter((lesson) =>
+      [transferLessonLabel(lesson), lesson.lesson_id, lesson.source_path].some((value) =>
+        value.toLocaleLowerCase().includes(query)
+      )
+    ) : transferLessons
+  })
   let transferResolutions = $state<Record<string, VaultTransferResolution>>({})
   let transferPreview = $state<VaultTransferPreview | null>(null)
   let transferSourceBusy = $state(false)
@@ -255,7 +265,22 @@
     return (vaults.find((vault) => vault.id === id)?.name ?? id) || '—'
   }
 
+  function transferLessonLabel(lesson: VaultTransferSourceLesson) {
+    // The source endpoint supplies an ID and path, not a document title.
+    const filename = lesson.source_path.split('/').pop() || lesson.lesson_id
+    return filename.replace(/\.md$/i, '').replace(/[-_]+/g, ' ')
+  }
+
+  function selectVisibleTransferLessons(checked: boolean) {
+    const visible = new Set(filteredTransferLessons.map((lesson) => lesson.lesson_id))
+    selectedTransferLessonIds = checked
+      ? [...new Set([...selectedTransferLessonIds, ...visible])]
+      : selectedTransferLessonIds.filter((id) => !visible.has(id))
+    invalidateTransferPlan()
+  }
+
   async function selectTransferSource() {
+    transferFilter = ''
     invalidateTransferPlan()
     ensureTransferDestination()
     selectedTransferLessonIds = []
@@ -387,7 +412,7 @@
     {#each vaults as vault (vault.id)}
       <div class="vault-row">
         <div><strong>{vault.name}</strong>{#if vault.active} · {$messages.vaultActive}{/if}<br /><small>{vault.path} · {vault.available ? $messages.vaultAvailable : $messages.vaultMissing}</small></div>
-        <div>
+        <div class="vault-row-actions">
           {#if !vault.active}<Button size="compact" onclick={() => activate(vault.id)}>{$messages.vaultSwitch}</Button>{/if}
           <Button variant="secondary" size="compact" onclick={() => createSnapshot(vault)} disabled={snapshotBusy}>{$messages.vaultCreateSnapshot}</Button>
           <Button variant="secondary" size="compact" onclick={() => rename(vault)}>{$messages.vaultRename}</Button>
@@ -395,15 +420,20 @@
         </div>
       </div>
     {/each}
-    <h3>{$messages.vaultCreateOrRegister}</h3>
-    <label>{$messages.vaultName} <input bind:value={vaultName} /></label>
-    <label>{$messages.vaultDirectoryPath} <input bind:value={vaultPath} /></label>
-    <FormActions><Button onclick={() => addVault(true)}>{$messages.vaultCreate}</Button><Button variant="secondary" onclick={() => addVault(false)}>{$messages.vaultRegister}</Button></FormActions>
     <p class="meta">{$messages.vaultRemovalNote}</p>
+  </section>
+  <section class="vault-management" aria-labelledby="vault-create-title">
+    <h2 id="vault-create-title">{$messages.vaultCreateOrRegister}</h2>
+    <div class="vault-fields">
+      <label>{$messages.vaultName} <input bind:value={vaultName} /></label>
+      <label>{$messages.vaultDirectoryPath} <input bind:value={vaultPath} /></label>
+    </div>
+    <FormActions><Button onclick={() => addVault(true)}>{$messages.vaultCreate}</Button><Button variant="secondary" onclick={() => addVault(false)}>{$messages.vaultRegister}</Button></FormActions>
     {#if managementMessage}<FormStatus message={managementMessage} tone="error" />{/if}
   </section>
   <section class="vault-management" aria-label={$messages.vaultSnapshots}>
     <h2>{$messages.vaultSnapshots}</h2>
+    <div class="vault-fields">
     <label>{$messages.vaultRestoreArtifact} <input type="file" accept=".zip,application/zip" onchange={selectRestoreArtifact} disabled={restoreExecuting} /></label>
     <label>{$messages.vaultRestoreTarget}
       <select bind:value={restoreTargetId} onchange={selectRestoreTarget} disabled={restoreExecuting}>
@@ -412,6 +442,7 @@
         {/each}
       </select>
     </label>
+    </div>
     <FormActions><Button variant="secondary" onclick={previewRestore} disabled={restoreBusy || !restoreArtifact || !restoreTargetId}>{$messages.vaultRestorePreview}</Button></FormActions>
     {#if restorePreview}
       <div class="restore-preview">
@@ -436,12 +467,12 @@
   <section class="vault-management" aria-label={$messages.vaultTransfers}>
     <h2>{$messages.vaultTransfers}</h2>
     <p class="meta">{$messages.vaultTransferHelp}</p>
+    <div class="vault-fields">
     <label>{$messages.vaultTransferSource}
       <select bind:value={transferSourceId} onchange={selectTransferSource} disabled={transferExecuting}>
         {#each vaults.filter((vault) => vault.available) as vault (vault.id)}<option value={vault.id}>{vault.name} — {vault.path}</option>{/each}
       </select>
     </label>
-    <p aria-label={$messages.vaultTransferDirection}><strong>{transferVaultName(transferSourceId)}</strong> → <strong>{transferVaultName(transferDestinationId)}</strong></p>
     <label>{$messages.vaultTransferDestination}
       <select bind:value={transferDestinationId} onchange={() => invalidateTransferPlan()} disabled={transferExecuting}>
         {#each vaults.filter((vault) => vault.available && vault.id !== transferSourceId) as vault (vault.id)}<option value={vault.id}>{vault.name} — {vault.path}</option>{/each}
@@ -452,11 +483,38 @@
         <option value="merge">{$messages.vaultTransferMerge}</option><option value="copy">{$messages.vaultTransferCopy}</option><option value="move">{$messages.vaultTransferMove}</option>
       </select>
     </label>
+    </div>
+    <p aria-label={$messages.vaultTransferDirection}><strong>{transferVaultName(transferSourceId)}</strong> → <strong>{transferVaultName(transferDestinationId)}</strong></p>
     {#if transferOperation === 'move'}<p class="meta">{$messages.vaultTransferMoveWarning}</p>{/if}
-    <h3>{$messages.vaultTransferSelectLessons}</h3>
-    {#each transferLessons as lesson (lesson.lesson_id)}
-      <label><input type="checkbox" checked={selectedTransferLessonIds.includes(lesson.lesson_id)} onchange={(event) => toggleTransferLesson(lesson.lesson_id, (event.currentTarget as HTMLInputElement).checked)} disabled={transferExecuting} /> {lesson.lesson_id} — {lesson.source_path}</label>
-    {/each}
+    <div class="transfer-selector">
+      <h3 id="vault-transfer-lessons-title">{$messages.vaultTransferSelectLessons}</h3>
+      <label>{$messages.vaultTransferFilter}
+        <input type="search" bind:value={transferFilter} disabled={transferSourceBusy || transferExecuting || !transferLessons.length} />
+      </label>
+      <p class="meta" role="status">{formatMessage($messages.vaultTransferSelectionCount, { count: selectedTransferLessonIds.length, visible: filteredTransferLessons.length })}</p>
+      {#if transferSourceBusy}
+        <p class="meta">{$messages.commonLoading}</p>
+      {:else if !transferLessons.length && transferTone !== 'error'}
+        <p class="meta">{$messages.vaultTransferEmpty}</p>
+      {:else if transferLessons.length && !filteredTransferLessons.length}
+        <p class="meta">{$messages.vaultTransferNoMatches}</p>
+      {:else if filteredTransferLessons.length}
+        <div class="vault-row-actions">
+          <Button size="compact" variant="secondary" onclick={() => selectVisibleTransferLessons(true)} disabled={transferExecuting || filteredTransferLessons.every((lesson) => selectedTransferSet.has(lesson.lesson_id))}>{$messages.vaultTransferSelectVisible}</Button>
+          <Button size="compact" variant="secondary" onclick={() => selectVisibleTransferLessons(false)} disabled={transferExecuting || !filteredTransferLessons.some((lesson) => selectedTransferSet.has(lesson.lesson_id))}>{$messages.vaultTransferClearVisible}</Button>
+        </div>
+        <ul class="transfer-lesson-list" aria-labelledby="vault-transfer-lessons-title">
+          {#each filteredTransferLessons as lesson (lesson.lesson_id)}
+            <li>
+              <label>
+                <input type="checkbox" checked={selectedTransferSet.has(lesson.lesson_id)} onchange={(event) => toggleTransferLesson(lesson.lesson_id, event.currentTarget.checked)} disabled={transferExecuting} />
+                <span><strong>{transferLessonLabel(lesson)}</strong><small>{lesson.lesson_id}{#if lesson.source_path !== lesson.lesson_id + '.md'} · {lesson.source_path}{/if}</small></span>
+              </label>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
     <FormActions><Button variant="secondary" onclick={previewTransfer} disabled={transferBusy || !selectedTransferLessonIds.length}>{$messages.vaultTransferPreview}</Button></FormActions>
     {#if transferPreview}
       <div class="restore-preview">
@@ -552,6 +610,66 @@
 </Panel>
 
 <style>
+  .vault-management, .transfer-selector {
+    display: grid;
+    gap: var(--space-3);
+    margin-block-end: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid currentColor;
+    border-color: color-mix(in srgb, currentColor 20%, transparent);
+    border-radius: 0.6rem;
+    min-inline-size: 0;
+  }
+  .vault-management :is(h2, h3, p) { margin: 0; }
+  .vault-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: var(--space-3);
+  }
+  .vault-fields label, .transfer-selector > label {
+    display: grid;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+  .vault-fields :is(input, select), .transfer-selector input[type="search"] {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+  }
+  .vault-row, .vault-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: start;
+    gap: var(--space-2);
+  }
+  .vault-row { justify-content: space-between; }
+  .vault-row > div { min-inline-size: 0; overflow-wrap: anywhere; }
+  .transfer-selector { margin-block-end: 0; }
+  .transfer-lesson-list {
+    max-block-size: 16rem;
+    max-block-size: min(16rem, 42vh);
+    overflow: auto;
+    margin: 0;
+    padding: var(--space-2);
+    list-style: none;
+    border: 1px solid currentColor;
+    border-color: color-mix(in srgb, currentColor 20%, transparent);
+    border-radius: 0.4rem;
+  }
+  .transfer-lesson-list label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+    align-items: start;
+    padding: var(--space-2);
+    overflow-wrap: anywhere;
+  }
+  .transfer-lesson-list label:focus-within {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+  .transfer-lesson-list small { display: block; }
+
   .vault-disclosure-actions {
     display: flex;
     flex-wrap: wrap;
