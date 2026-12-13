@@ -397,3 +397,43 @@ for (const obsoleteStatus of [undefined, 500]) {
     await expect(transfer).toContainText(`Destination: ${other.name}`)
   })
 }
+
+for (const { width, zoom } of [{ width: 1080, zoom: 0.8 }, { width: 320, zoom: 1 }]) {
+  test(`filters a bounded 71-lesson transfer list at ${width}px / ${zoom * 100}% zoom`, async ({ page, transferFixture }) => {
+    const { source, destination, activeId } = transferFixture
+    await page.setViewportSize({ width, height: 720 })
+    await Promise.all(Array.from({ length: 71 }, (_, i) => {
+      const suffix = String(i + 1).padStart(2, '0')
+      return writeLesson(source, `transfer/lesson-${suffix}`, `Synthetic lesson ${suffix}`, 'Synthetic content.')
+    }))
+    const transfer = await openTransfer(page, source, destination, activeId)
+    await page.evaluate((value) => { document.documentElement.style.zoom = String(value) }, zoom)
+    const list = transfer.getByRole('list', { name: 'Select approved lessons' })
+    await expect(list.getByRole('checkbox')).toHaveCount(71)
+    expect(await list.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true)
+    expect(await transfer.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+
+    const filter = transfer.getByRole('searchbox', { name: 'Find lessons by name, ID, or path' })
+    await filter.fill('lesson 70')
+    const checkbox = list.getByRole('checkbox', { name: /lesson 70/ })
+    await expect(list.getByRole('checkbox')).toHaveCount(1)
+    await checkbox.focus()
+    await checkbox.press('Space')
+    await expect(checkbox).toBeChecked()
+    await filter.fill('transfer/lesson-71')
+    await expect(list.getByRole('checkbox')).toHaveCount(1)
+    await transfer.getByRole('button', { name: 'Select shown lessons', exact: true }).click()
+    await expect(transfer.getByRole('status')).toHaveText('Selected: 2 · Shown: 1')
+    await transfer.getByRole('button', { name: 'Deselect shown lessons', exact: true }).click()
+    await expect(transfer.getByRole('status')).toHaveText('Selected: 1 · Shown: 1')
+    await filter.fill('nothing matches this')
+    await expect(transfer.getByText('No lessons match your search.')).toBeVisible()
+    await expect(transfer.getByRole('button', { name: 'Execute transfer' })).toHaveCount(0)
+
+    const preview = page.waitForRequest('**/vault-transfers/preview')
+    await transfer.getByRole('button', { name: 'Validate and preview transfer' }).click()
+    expect((await preview).postDataJSON().selections).toEqual([{ lesson_id: 'transfer/lesson-70', resolution: null }])
+    await expect(transfer.getByRole('heading', { name: 'Transfer preview' })).toBeVisible()
+    await expect(transfer.getByRole('button', { name: 'Execute transfer' })).toBeEnabled()
+  })
+}

@@ -538,6 +538,12 @@ export const it = {
   vaultTransferMoveWarning:
     "Sposta elimina ogni lesson sorgente solo dopo il successo canonico della destinazione.",
   vaultTransferSelectLessons: "Seleziona lesson approvate",
+  vaultTransferFilter: "Cerca lesson per nome, ID o percorso",
+  vaultTransferSelectionCount: "Selezionate: {count} · Visibili: {visible}",
+  vaultTransferEmpty: "Nessuna lesson approvata in questo Vault.",
+  vaultTransferNoMatches: "Nessuna lesson corrisponde alla ricerca.",
+  vaultTransferSelectVisible: "Seleziona le lesson visibili",
+  vaultTransferClearVisible: "Deseleziona le lesson visibili",
   vaultTransferPreview: "Valida e mostra anteprima del trasferimento",
   vaultTransferPreviewing: "Validazione trasferimento…",
   vaultTransferPreviewTitle: "Anteprima trasferimento",
