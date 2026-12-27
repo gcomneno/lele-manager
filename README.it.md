@@ -204,6 +204,39 @@ identità e collocazione sono allineate: `topic` corrisponde alla prima
 directory relativa e `id` al percorso relativo senza `.md`. Rinominare o
 spostare un file canonico richiede quindi di aggiornare i metadati di identità.
 
+`POST /vault/lessons` autorizza soltanto la creazione. Un ID automatico parte da
+`<topic>/<date>.lesson`, preservando il nome libero esistente indipendentemente
+dal titolo. I nomi occupati vengono saltati con i suffissi `-2`, `-3` e così
+via, con al massimo 100 tentativi di allocazione. Un nuovo ID esplicito deve
+rispettare l'allineamento canonico ID/topic/percorso descritto sopra; un ID
+esplicito o una destinazione occupati restituiscono HTTP 409 e non vengono mai
+rinominati silenziosamente. I file e le identità legacy esistenti non vengono
+migrati. Le lesson legacy restano leggibili e possono ancora essere aggiornate
+intenzionalmente usando ID, percorso e token esatto di revisione canonica
+esistenti.
+
+La creazione prepara i byte completi e li pubblica senza sostituzione. Una
+collisione tardiva sulla destinazione viene ritentata soltanto per gli ID
+automatici; le operazioni filesystem non supportate falliscono in modo chiuso.
+L'identità finale viene assegnata prima della validazione delle relazioni.
+Il refresh della creazione legge il Markdown senza completare il frontmatter
+mancante nei file non coinvolti.
+
+Se la pubblicazione riesce ma falliscono la pulizia temporanea o la
+riconciliazione derivata, HTTP 503 include `recovery.canonical_saved: true`,
+il `lesson_id` assegnato, il `canonical_revision` esatto e un
+`refresh_outcome` separato. Il fallimento della pulizia riporta anche il
+percorso temporaneo relativo; risolvere la pulizia prima del refresh.
+Recuperare lo stato derivato senza ripetere la creazione. L'Editor conserva
+l'identità e la revisione salvate, quindi un successivo Salva esplicito usa
+un aggiornamento.
+
+Il confine di mutazione canonica serializza gli scrittori mantenuti all'interno
+di un processo. La pubblicazione dei file protetta dalle collisioni non offre
+una transazione globale tra processi sulle scansioni delle identità, le
+relazioni, lo stato del registro e il refresh della proiezione. L'attività
+esterna concorrente può ancora richiedere un successivo refresh derivato.
+
 ### Struttura consigliata del vault
 
 ```text

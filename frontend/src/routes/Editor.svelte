@@ -458,6 +458,26 @@
         saveMsg = $messages.editorRevisionStale
       } else if (
         e instanceof ApiError
+        && (
+          e.code === 'lesson_create_refresh_failed'
+          || e.code === 'lesson_create_cleanup_failed'
+        )
+        && e.recovery?.canonical_saved === true
+      ) {
+        // A confirmed create becomes an existing identity. Another explicit
+        // Save must use revisioned update authority, never POST a second copy.
+        const recoveredId = e.recovery.lesson_id
+        const recoveredRevision = e.recovery.canonical_revision
+        if (typeof recoveredId === 'string') lessonId = recoveredId
+        if (typeof recoveredRevision === 'string') {
+          canonicalRevision = recoveredRevision
+        }
+        saveTone = 'warning'
+        saveMsg = e.code === 'lesson_create_cleanup_failed'
+          ? $messages.editorCreatedCleanupFailed
+          : $messages.editorCreatedRefreshFailed
+      } else if (
+        e instanceof ApiError
         && e.code === 'lesson_update_refresh_failed'
         && e.recovery?.canonical_saved === true
       ) {

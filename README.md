@@ -219,6 +219,34 @@ and location are aligned: `topic` matches the first relative directory and
 `id` matches the relative path without `.md`. Renaming or moving a canonical
 file therefore requires updating its identity metadata.
 
+`POST /vault/lessons` has create-only authority. An automatic ID starts at
+`<topic>/<date>.lesson`, preserving the existing free name regardless of title.
+Occupied names are skipped with suffixes `-2`, `-3`, and so on, with at most
+100 allocation attempts. An explicit new ID must follow the canonical
+ID/topic/path alignment above; an occupied explicit ID or destination returns
+HTTP 409 and is never silently renamed. Existing files and legacy identities
+are not migrated. Legacy lessons remain readable and can still be intentionally
+updated using their existing ID, path, and exact canonical revision token.
+
+Creation stages complete bytes and publishes without replacement. A late
+destination collision is retried only for automatic IDs; unsupported filesystem
+operations fail closed. Final identity is assigned before relationship
+validation. Creation refresh reads Markdown without filling missing frontmatter
+in unrelated files.
+
+If publication succeeds but temporary cleanup or derived reconciliation fails,
+HTTP 503 includes `recovery.canonical_saved: true`, the assigned `lesson_id`,
+the exact `canonical_revision`, and a separate `refresh_outcome`. Cleanup
+failure also reports the relative temporary path; resolve that cleanup before
+refreshing. Recover derived state without repeating creation. The Editor retains
+the committed identity and revision, so another explicit Save uses an update.
+
+The canonical mutation boundary serializes maintained writers within one
+process. Collision-safe file publication does not provide a global
+cross-process transaction over identity scans, relationships, registry state,
+and projection refresh. Concurrent external activity can still require a later
+derived refresh.
+
 ### Recommended vault structure
 
 ```text

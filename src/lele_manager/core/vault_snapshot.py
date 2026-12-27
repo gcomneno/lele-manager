@@ -59,6 +59,19 @@ class SnapshotTargetError(VaultSnapshotError):
     code = "snapshot_target_unavailable"
 
 
+class CanonicalDestinationOccupiedError(SnapshotTargetError):
+    """A positively identified create-only destination collision."""
+
+
+class CanonicalFileCleanupError(OSError):
+    """Publication committed, but its temporary hard link could not be removed."""
+
+    def __init__(self, path: Path, temporary_path: Path) -> None:
+        super().__init__("canonical file was published but temporary cleanup failed")
+        self.path = path
+        self.temporary_path = temporary_path
+
+
 class SnapshotRestoreError(VaultSnapshotError):
     code = "snapshot_restore_failed"
 
@@ -649,7 +662,7 @@ def validate_new_canonical_destination(root: Path, relative_path: str) -> Path:
         return target
     except OSError as exc:
         raise SnapshotTargetError("target Vault destination could not be safely inspected") from exc
-    raise SnapshotTargetError("target Vault canonical destination is occupied")
+    raise CanonicalDestinationOccupiedError("target Vault canonical destination is occupied")
 
 
 def write_new_canonical_file(root: Path, relative_path: str, data: bytes) -> Path:
@@ -663,6 +676,7 @@ def _write_new_canonical_file(root: Path, relative_path: str, data: bytes) -> Pa
     target.parent.mkdir(parents=True, exist_ok=True)
     target = validate_new_canonical_destination(root, relative_path)
     fd, temporary_name = tempfile.mkstemp(prefix=f".{target.name}.", dir=target.parent)
+    published = False
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(data)
@@ -671,14 +685,25 @@ def _write_new_canonical_file(root: Path, relative_path: str, data: bytes) -> Pa
         # link(2) is deliberately used instead of replace(2): a late
         # collision is a controlled failure, never an implicit overwrite.
         target = validate_new_canonical_destination(root, relative_path)
-        os.link(temporary_name, target)
+        try:
+            os.link(temporary_name, target)
+        except FileExistsError as exc:
+            raise CanonicalDestinationOccupiedError(
+                "target Vault canonical destination is occupied"
+            ) from exc
+        published = True
         return target
-    except FileExistsError as exc:
-        raise SnapshotTargetError("target Vault canonical destination is occupied") from exc
-    except OSError as exc:
+    except (OSError, NotImplementedError) as exc:
         raise SnapshotTargetError("target Vault canonical destination could not be written") from exc
     finally:
-        Path(temporary_name).unlink(missing_ok=True)
+        try:
+            Path(temporary_name).unlink(missing_ok=True)
+        except OSError as exc:
+            if published:
+                raise CanonicalFileCleanupError(target, Path(temporary_name)) from exc
+            raise SnapshotTargetError(
+                "temporary cleanup failed before canonical publication"
+            ) from exc
 
 
 def verify_canonical_file(root: Path, relative_path: str, expected: bytes) -> Path:

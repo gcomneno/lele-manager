@@ -399,6 +399,10 @@ export const it = {
     "Il token della revisione canonica non è disponibile. Ricarica questa LeLe prima di salvarla.",
   editorRevisionStale:
     "Questa LeLe è cambiata dopo che l’hai aperta. Ricaricala prima di salvare; la bozza corrente non è stata scritta.",
+  editorCreatedRefreshFailed:
+    "La LeLe canonica è stata creata, ma i dati derivati non sono disponibili. Aggiorna i dati derivati prima di continuare; non creare un’altra copia.",
+  editorCreatedCleanupFailed:
+    "La LeLe canonica è stata creata, ma la pulizia del file temporaneo è fallita. Risolvi la pulizia e aggiorna i dati derivati prima di continuare; non creare un’altra copia.",
   editorSavedRefreshFailed:
     "La LeLe canonica è stata salvata con la cronologia revisioni, ma non è stato possibile aggiornare i dati derivati. Ricerca e similarità potrebbero essere temporaneamente obsolete.",
 
