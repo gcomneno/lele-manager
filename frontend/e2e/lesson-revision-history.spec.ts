@@ -527,3 +527,70 @@ test('rollback partial refresh tells the truth and reloads canonical history', a
   await expect(historyPanel).toContainText('#2')
   await expect(page.locator('.markdown-body')).toContainText('Before body')
 })
+
+for (const code of ['lesson_create_refresh_failed', 'lesson_create_cleanup_failed']) {
+  test('Editor retains a committed create after ' + code, async ({ page }) => {
+    await mockCommon(page)
+    const id = 'revision/committed-create'
+    const encoded = encodeURIComponent(id)
+    let creates = 0
+    const updates: Record<string, unknown>[] = []
+
+    await page.route('**/vault/lessons', async route => {
+      creates += 1
+      return route.fulfill({
+        status: 503,
+        json: {
+          detail: {
+            code,
+            message: 'Canonical creation committed.',
+            recovery: {
+              lesson_id: id,
+              canonical_saved: true,
+              canonical_revision: fp1,
+              refresh_outcome: { attempted: false, refreshed: false },
+            },
+          },
+        },
+      })
+    })
+    await page.route('**/lessons/' + encoded, async route => {
+      if (route.request().method() !== 'PUT') return route.fallback()
+      updates.push(route.request().postDataJSON() as Record<string, unknown>)
+      return route.fulfill({
+        status: 503,
+        json: {
+          detail: {
+            code: 'lesson_update_refresh_failed',
+            message: 'Canonical update committed.',
+            recovery: {
+              canonical_saved: true,
+              canonical_revision: fp2,
+              refresh_outcome: { attempted: true, refreshed: false },
+            },
+          },
+        },
+      })
+    })
+
+    await page.goto('/app/#/editor')
+    await page.getByLabel('Topic', { exact: true }).fill('revision')
+    const body = page.getByPlaceholder('Write the lesson learned…')
+    await body.fill('Created body.')
+    await page.getByRole('button', { name: 'Save to vault' }).click()
+    await expect(page.getByText(
+      code === 'lesson_create_cleanup_failed'
+        ? 'The canonical LeLe was created, but temporary-file cleanup failed. Resolve cleanup and refresh derived data before continuing; do not create another copy.'
+        : 'The canonical LeLe was created, but derived data is unavailable. Refresh derived data before continuing; do not create another copy.',
+    )).toBeVisible()
+
+    await body.fill('Intentional revisioned edit.')
+    await page.getByRole('button', { name: 'Save to vault' }).click()
+    await expect.poll(() => updates.length).toBe(1)
+    expect(creates).toBe(1)
+    expect(updates[0]).toMatchObject({
+      text: 'Intentional revisioned edit.',
+      expected_revision: fp1,
+    })
+  })
+}

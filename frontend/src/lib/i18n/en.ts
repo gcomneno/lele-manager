@@ -387,6 +387,10 @@ export const en = {
     "The canonical revision token is unavailable. Reload this LeLe before saving.",
   editorRevisionStale:
     "This LeLe changed after you opened it. Reload it before saving; your current draft was not written.",
+  editorCreatedRefreshFailed:
+    "The canonical LeLe was created, but derived data is unavailable. Refresh derived data before continuing; do not create another copy.",
+  editorCreatedCleanupFailed:
+    "The canonical LeLe was created, but temporary-file cleanup failed. Resolve cleanup and refresh derived data before continuing; do not create another copy.",
   editorSavedRefreshFailed:
     "The canonical LeLe was saved with revision history, but derived data could not be refreshed. Search and similarity results may be stale.",
 

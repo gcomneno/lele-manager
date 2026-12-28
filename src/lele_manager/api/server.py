@@ -8,7 +8,7 @@ from importlib.metadata import PackageNotFoundError, version
 from typing import Annotated, Any, Callable, Dict, List, Literal, Mapping, NoReturn, Optional, cast
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from datetime import date, datetime, timedelta, timezone
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
@@ -104,6 +104,7 @@ from lele_manager.application.lesson_writing import (
 from lele_manager.core.lesson_revision_history import (
     LessonRevision,
     LessonRevisionHistoryStore,
+    canonical_fingerprint,
 )
 from lele_manager.core.runtime_transparency import (
     RuntimePathDescription,
@@ -176,9 +177,10 @@ from lele_manager.core.vault import (
     find_markdown_paths_by_id,
     import_vault_to_jsonl,
     resolve_vault_dir,
-    default_relative_path,
+    render_lesson_markdown,
     write_lesson_markdown,
 )
+from lele_manager.core.vault_filesystem import owned_destination, owned_markdown_paths
 from lele_manager.core.vault_registry import (
     ActiveVaultContext,
     VaultConflictError,
@@ -189,12 +191,16 @@ from lele_manager.core.vault_registry import (
     active_vault_context,
 )
 from lele_manager.core.vault_snapshot import (
+    CanonicalDestinationOccupiedError,
+    CanonicalFileCleanupError,
     RestorePreview,
     SnapshotPlanStaleError,
     SnapshotRestoreError,
     SnapshotTargetError,
     SnapshotValidationError,
     MAX_ARTIFACT_SIZE,
+    validate_new_canonical_destination,
+    write_new_canonical_file,
     create_snapshot,
     execute_restore,
     invalidate_scoped_derived_artifact,
@@ -212,7 +218,7 @@ from lele_manager.core.vault_transfer import (
     list_transferable_lessons,
     preview_transfer,
 )
-from lele_manager.cli.import_from_dir import parse_markdown_with_frontmatter
+from lele_manager.cli.import_from_dir import derive_id_from_path, parse_markdown_with_frontmatter
 from lele_manager.ml.similarity import LessonSimilarityIndex
 from lele_manager.ml.topic_model import (
     load_topic_model,
@@ -1123,7 +1129,11 @@ class LessonVaultWrite(BaseModel):
 class LessonVaultCreate(LessonVaultWrite):
     id: Optional[str] = Field(
         default=None,
-        description="ID LeLe. Se omesso viene derivato da topic/data/titolo.",
+        description=(
+            "Canonical ID matching topic/relative-path without .md. If omitted, "
+            "use topic/date.lesson with a numeric suffix on collision. "
+            "An occupied explicit ID is a conflict."
+        ),
     )
 
 
@@ -4427,6 +4437,7 @@ def _sync_vault_import(
     context: ActiveVaultContext | None = None,
     *,
     invalidate_cache: Callable[[], None] | None = None,
+    write_missing_frontmatter: bool = True,
 ) -> VaultImportResponse:
     context = context or get_active_vault_context()
     vault_dir = context.vault_dir
@@ -4434,7 +4445,9 @@ def _sync_vault_import(
         raise FileNotFoundError(f"Vault directory not found: {vault_dir}")
     data_path = context.projection_path
     prepare_scoped_mutation_path(data_path, "lesson projection")
-    result = import_vault_to_jsonl(vault_dir, data_path)
+    result = import_vault_to_jsonl(
+        vault_dir, data_path, write_missing_frontmatter=write_missing_frontmatter
+    )
     (invalidate_cache or invalidate_similarity_cache)()
     return VaultImportResponse(
         message=f"Import completato: {result['n_lessons']} LeLe",
@@ -5112,31 +5125,166 @@ def vault_import() -> VaultImportResponse:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
+_AUTOMATIC_CREATE_ATTEMPTS = 100
+
+
+def _new_lesson_relative_path(lesson_id: str, topic: str) -> str:
+    """Validate new identities only; legacy read/update contracts are unchanged."""
+    parts = lesson_id.split("/")
+    if (
+        len(parts) < 2
+        or parts[0] != topic
+        or any(part in ("", ".", "..") for part in parts)
+        or "\\" in lesson_id
+        or PureWindowsPath(lesson_id).drive
+        or any(ord(char) < 32 or ord(char) == 127 for char in lesson_id)
+    ):
+        raise ValueError(
+            "new lesson ID must match its relative path without .md "
+            "and topic must match the first directory"
+        )
+    return f"{lesson_id}.md"
+
+
+def _create_lesson_in_vault(
+    payload: LessonVaultCreate,
+    context: ActiveVaultContext,
+) -> tuple[str, str, CanonicalFileCleanupError | None]:
+    """Allocate and publish a new source, without inheriting colliding metadata."""
+    vault_dir = context.vault_dir
+    if not vault_dir.is_dir():
+        raise FileNotFoundError("Vault directory not found")
+    topic = payload.topic.strip()
+    date_str = _lesson_date_or_today(payload.date)
+    explicit_id = (payload.id or "").strip()
+    base_id = explicit_id or f"{topic}/{date_str}.lesson"
+
+    with canonical_mutation_boundary():
+        for number in range(1, (1 if explicit_id else _AUTOMATIC_CREATE_ATTEMPTS) + 1):
+            lesson_id = base_id if number == 1 else f"{base_id}-{number}"
+            relative_path = _new_lesson_relative_path(lesson_id, topic)
+            try:
+                # Read strictly: an unreadable source cannot prove an ID free.
+                # Path-derived identities also protect legacy/incomplete files.
+                for path in owned_markdown_paths(vault_dir):
+                    frontmatter, _ = parse_markdown_with_frontmatter(
+                        path.read_text(encoding="utf-8")
+                    )
+                    raw_id = frontmatter.get("id")
+                    if (
+                        isinstance(raw_id, str) and raw_id.strip() == lesson_id
+                    ) or derive_id_from_path(path, vault_dir) == lesson_id:
+                        raise CanonicalDestinationOccupiedError("lesson ID is occupied")
+                validate_new_canonical_destination(vault_dir, relative_path)
+            except CanonicalDestinationOccupiedError:
+                if explicit_id:
+                    raise
+                continue
+
+            # Validate against the final source identity on every attempt,
+            # including retries after a collision at the actual link boundary.
+            relationships = normalize_relationships(
+                payload.relationships, lesson_id=lesson_id
+            )
+            _validate_authored_relationship_targets(vault_dir, relationships)
+            superseded_by = normalize_superseded_by(
+                payload.superseded_by, lesson_id=lesson_id
+            )
+            _validate_supersession_target(vault_dir, lesson_id, superseded_by)
+            rendered = render_lesson_markdown(
+                lesson_id=lesson_id,
+                body=payload.text,
+                topic=topic,
+                source=payload.source.strip() or "note",
+                importance=int(payload.importance),
+                tags=[str(tag).strip() for tag in (payload.tags or []) if str(tag).strip()],
+                date=date_str,
+                title=payload.title.strip() if payload.title else None,
+                lifecycle=normalize_lifecycle(payload.lifecycle),
+                superseded_by=superseded_by,
+                relationships=relationships,
+                reviewed_at=payload.reviewed_at,
+                review_interval_days=payload.review_interval_days,
+            ).encode("utf-8")
+            revision = canonical_fingerprint(rendered)
+            owned_destination(vault_dir, relative_path)
+            try:
+                write_new_canonical_file(vault_dir, relative_path, rendered)
+            except CanonicalDestinationOccupiedError:
+                if explicit_id:
+                    raise
+                continue
+            except CanonicalFileCleanupError as exc:
+                return lesson_id, revision, exc
+            return lesson_id, revision, None
+
+    raise CanonicalDestinationOccupiedError("automatic lesson ID allocation exhausted")
+
+
 @app.post("/vault/lessons", response_model=Lesson, status_code=201)
 def create_vault_lesson(body: LessonVaultCreate) -> Lesson:
-    """Crea una nuova LeLe come file `.md` nel vault e risincronizza il JSONL."""
-    date_str = _lesson_date_or_today(body.date)
-    topic = body.topic.strip()
-    lesson_id = (body.id or "").strip()
-    if not lesson_id:
-        rel = default_relative_path(
-            lesson_id=f"{topic}/{date_str}.lesson",
-            topic=topic,
-            date=date_str,
-            title=body.title,
-        )
-        lesson_id = rel.removesuffix(".md")
-
+    """Create-only canonical publication followed by read-only reconciliation."""
     try:
         context = get_active_vault_context()
-        _write_lesson_to_vault(lesson_id=lesson_id, payload=body, context=context)
-        _sync_vault_import(context)
+        lesson_id, revision, cleanup_error = _create_lesson_in_vault(body, context)
+    except CanonicalDestinationOccupiedError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "lesson_create_conflict", "message": str(exc)},
+        ) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except (OSError, UnicodeError, SnapshotTargetError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "lesson_create_failed", "message": "Canonical creation failed."},
+        ) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    return _get_lesson_from_context(lesson_id, context)
+    attempted = False
+    refreshed = False
+    try:
+        invalidate_similarity_cache_for_context(context)
+        if cleanup_error is not None:
+            raise cleanup_error
+        attempted = True
+        _sync_vault_import(
+            context,
+            write_missing_frontmatter=False,
+            invalidate_cache=lambda: invalidate_similarity_cache_for_context(context),
+        )
+        refreshed = True
+        return _get_lesson_from_context(lesson_id, context)
+    except Exception as exc:
+        cleanup_failed = cleanup_error is not None
+        recovery: dict[str, object] = {
+            "lesson_id": lesson_id,
+            "canonical_saved": True,
+            "canonical_revision": revision,
+            "refresh_outcome": {"attempted": attempted, "refreshed": refreshed},
+        }
+        if cleanup_error is not None:
+            recovery["relative_temporary_path"] = (
+                cleanup_error.temporary_path.relative_to(context.vault_dir).as_posix()
+            )
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": (
+                    "lesson_create_cleanup_failed"
+                    if cleanup_failed else "lesson_create_refresh_failed"
+                ),
+                "message": (
+                    "Canonical lesson was created, but temporary cleanup failed. "
+                    "Resolve cleanup and refresh derived data; do not repeat creation."
+                    if cleanup_failed else
+                    "Canonical lesson was created, but derived data could not be "
+                    "refreshed or read. Refresh derived data; do not repeat creation."
+                ),
+                "recovery": recovery,
+            },
+        ) from exc
 
 
 def _revision_summary(item: LessonRevision) -> LessonRevisionSummaryResponse:

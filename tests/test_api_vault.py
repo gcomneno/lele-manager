@@ -1584,7 +1584,7 @@ def test_search_freshness_filter_keeps_incoming_relation_evidence(
     correction = client.post(
         "/vault/lessons",
         json={
-            "id": "python/search-relation-correction",
+            "id": "other/search-relation-correction",
             "text": "Correcting knowledge.",
             "topic": "other",
             "source": "note",

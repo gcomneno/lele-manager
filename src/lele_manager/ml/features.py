@@ -84,7 +84,7 @@ class LessonFeatureExtractor(BaseEstimator, TransformerMixin):
         meta_scaled = self._scaler.transform(meta)
 
         # 3) Concat TF-IDF + meta
-        return sparse.hstack([X_tfidf, meta_scaled], format="csr")
+        return sparse.csr_matrix(sparse.hstack([X_tfidf, meta_scaled], format="csr"))
 
     # --- Helper interni ---
     @staticmethod
