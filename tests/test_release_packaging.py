@@ -321,7 +321,7 @@ def test_native_release_uses_frozen_toolchain() -> None:
 
     assert "pyinstaller==6.22.2" in lock
     assert "pyinstaller-hooks-contrib==2026.7" in lock
-    assert "setuptools==84.0.0" in lock
+    assert "setuptools==84.1.0" in lock
     assert 'macholib==1.16.4; sys_platform == "darwin"' in lock
     assert 'pefile==2024.8.26; sys_platform == "win32"' in lock
     assert 'pywin32-ctypes==0.2.3; sys_platform == "win32"' in lock
