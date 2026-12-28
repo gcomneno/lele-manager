@@ -15,13 +15,13 @@
 # verification before committing a new lock.
 
 pip==26.2.1
-setuptools==84.0.0
+setuptools==84.1.0
 
 altgraph==0.17.5
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.14.2
-certifi==2026.7.22
+certifi==2026.10.18
 click==8.5.0
 fastapi==0.141.1
 h11==0.16.0

@@ -22,8 +22,8 @@
     "vite": "^8.1.1"
   },
   "dependencies": {
-    "dompurify": "^3.4.13",
-    "marked": "^18.0.5",
-    "giadaware-ui-components": "file:vendor/giadaware-ui-components/b088653/giadaware-ui-components-0.0.0.tgz"
+    "dompurify": "^3.5.0",
+    "giadaware-ui-components": "file:vendor/giadaware-ui-components/b088653/giadaware-ui-components-0.0.0.tgz",
+    "marked": "^18.0.5"
   }
 }
