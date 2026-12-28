@@ -60,45 +60,74 @@ async function create(
 }
 
 test('real Editor creates distinct same-topic/date lessons and preserves canonical bytes', async ({ page }) => {
-  const first = await create(
-    page,
-    'Synthetic lesson A',
-    'Original synthetic knowledge A.',
-  )
+  const expectedIds = [
+    `${topic}/${date}.lesson`,
+    `${topic}/${date}.lesson-2`,
+  ]
 
-  expect(first).toBe(`${topic}/${date}.lesson`)
-
-  const originalPath = join(vault, `${first}.md`)
-  const original = await readFile(originalPath)
-
-  const second = await create(
-    page,
-    'Synthetic lesson B',
-    'Different synthetic knowledge B.',
-    first,
-  )
-
-  expect(second).toBe(`${topic}/${date}.lesson-2`)
-  expect(second).not.toBe(first)
-  expect(await readFile(originalPath)).toEqual(original)
-
-  const files = await readdir(join(vault, topic))
-  expect(files.filter(name => name.endsWith('.md'))).toHaveLength(2)
-
-  for (const id of [first, second]) {
-    const response = await page.request.get(`/lessons/${id}`)
-    expect(response.status()).toBe(200)
-    expect((await response.json()).id).toBe(id)
+  for (const id of expectedIds) {
+    expect((await page.request.get(`/lessons/${id}`)).status()).toBe(404)
+    await expect(readFile(join(vault, `${id}.md`))).rejects.toMatchObject({
+      code: 'ENOENT',
+    })
   }
 
-  const firstDetail = await page.request.get(`/lessons/${first}`)
-  const firstLesson = await firstDetail.json()
-  expect(firstLesson.text).toBe('Original synthetic knowledge A.')
+  try {
+    const first = await create(
+      page,
+      'Synthetic lesson A',
+      'Original synthetic knowledge A.',
+    )
 
-  const secondDetail = await page.request.get(`/lessons/${second}`)
-  const secondLesson = await secondDetail.json()
-  expect(secondLesson.text).toBe('Different synthetic knowledge B.')
-  expect(secondLesson.relationships.extends).toEqual([first])
+    expect(first).toBe(`${topic}/${date}.lesson`)
 
-  expect(await readFile(originalPath)).toEqual(original)
+    const originalPath = join(vault, `${first}.md`)
+    const original = await readFile(originalPath)
+
+    const second = await create(
+      page,
+      'Synthetic lesson B',
+      'Different synthetic knowledge B.',
+      first,
+    )
+
+    expect(second).toBe(`${topic}/${date}.lesson-2`)
+    expect(second).not.toBe(first)
+    expect(await readFile(originalPath)).toEqual(original)
+
+    const files = await readdir(join(vault, topic))
+    expect(files.filter(name => name.endsWith('.md'))).toHaveLength(2)
+
+    for (const id of [first, second]) {
+      const response = await page.request.get(`/lessons/${id}`)
+      expect(response.status()).toBe(200)
+      expect((await response.json()).id).toBe(id)
+    }
+
+    const firstDetail = await page.request.get(`/lessons/${first}`)
+    const firstLesson = await firstDetail.json()
+    expect(firstLesson.text).toBe('Original synthetic knowledge A.')
+
+    const secondDetail = await page.request.get(`/lessons/${second}`)
+    const secondLesson = await secondDetail.json()
+    expect(secondLesson.text).toBe('Different synthetic knowledge B.')
+    expect(secondLesson.relationships.extends).toEqual([first])
+
+    expect(await readFile(originalPath)).toEqual(original)
+  } finally {
+    for (const id of [...expectedIds].reverse()) {
+      const current = await page.request.get(`/lessons/${id}`)
+      if (current.status() !== 404) {
+        expect(current.status()).toBe(200)
+        const deleted = await page.request.delete(`/lessons/${id}`)
+        expect(deleted.status(), await deleted.text()).toBe(200)
+        expect((await deleted.json()).canonical_deleted).toBe(true)
+      }
+
+      expect((await page.request.get(`/lessons/${id}`)).status()).toBe(404)
+      await expect(readFile(join(vault, `${id}.md`))).rejects.toMatchObject({
+        code: 'ENOENT',
+      })
+    }
+  }
 })
