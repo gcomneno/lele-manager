@@ -105,6 +105,8 @@ test('content precedes metadata; disclosures start collapsed and keyboard order 
   await page.keyboard.press('Tab')
   await expect(page.getByRole('button', { name: 'Add tag', exact: true })).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Show available tags' })).toBeFocused()
+  await page.keyboard.press('Tab')
   const advanced = page.getByTestId('editor-advanced-metadata')
   await expect(advanced.locator('summary')).toBeFocused()
   await page.keyboard.press('Enter')

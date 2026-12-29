@@ -43,7 +43,9 @@ test('catalogues are discoverable, advisory, and only explicit Save creates a le
   await expect(page.getByLabel('Topic')).toHaveValue('')
   expect(await page.locator('#known-topics option').evaluateAll(items => items.map(item => item.getAttribute('value')))).toEqual(['Python', 'linux'])
   expect(await page.locator('#known-sources option').evaluateAll(items => items.map(item => item.getAttribute('value')))).toEqual(['note', 'Book'])
-  expect(await page.locator('#known-tags option').evaluateAll(items => items.map(item => item.getAttribute('value')))).toEqual(['pytest', 'Python'])
+  await page.getByRole('button', { name: 'Show available tags' }).click()
+  const availableTags = page.getByRole('group', { name: 'Available tags' })
+  await expect(availableTags.getByRole('button')).toHaveText(['pytest (4)', 'Python (2)'])
   expect(writes).toHaveLength(0)
 
   await page.getByLabel('Topic').fill('Python')
@@ -60,7 +62,9 @@ test('catalogues are discoverable, advisory, and only explicit Save creates a le
   await expect(page.getByRole('button', { name: 'Remove tag: new-tag' })).toBeVisible()
   await page.getByRole('button', { name: 'Remove tag: remove-me' }).click()
   await expect(page.getByRole('button', { name: 'Remove tag: remove-me' })).toHaveCount(0)
-  expect(await page.locator('#known-tags option').evaluateAll(items => items.map(item => item.getAttribute('value')))).toEqual(['pytest'])
+  await page.getByRole('button', { name: 'Show available tags' }).click()
+  await expect(availableTags.getByRole('button')).toHaveCount(0)
+  await expect(page.locator('#editor-tag-suggestions').getByRole('status')).toContainText('No available tags match')
   expect(writes).toHaveLength(0)
 
   await fillRequiredBody(page)

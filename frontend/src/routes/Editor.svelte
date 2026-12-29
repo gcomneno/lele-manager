@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import { presentError, UserInputError } from '../lib/userErrors'
   import { FormStatus } from 'giadaware-ui-components'
   import {
@@ -52,6 +53,9 @@
   let reviewIntervalDays = $state<number | undefined>(undefined)
   let tags = $state<string[]>([])
   let tagDraft = $state('')
+  let tagInput: HTMLInputElement | undefined = $state()
+  let tagSuggestionGroup: HTMLDivElement | undefined = $state()
+  let tagSuggestionsOpen = $state(false)
   let title = $state('')
   let lifecycle = $state<LessonLifecycleState>('active')
   let supersededBy = $state('')
@@ -94,6 +98,16 @@
     topics: [], tags: [], sources: [],
   })
   let metadataOptionsError = $state('')
+  let tagSuggestions = $derived.by(() => {
+    const excluded = new Set([normalized(topic), ...tags.map(normalized)])
+    const query = normalized(tagDraft)
+    return metadataOptions.tags.filter(option => {
+      const key = normalized(option.value)
+      if (!key || excluded.has(key) || !key.includes(query)) return false
+      excluded.add(key)
+      return true
+    })
+  })
 
   let topK = $state(5)
   let minScore = $state(0.1)
@@ -239,15 +253,56 @@
     invalidateSimilarity()
   }
 
+  function commitTypedTag() {
+    addTag()
+    tagSuggestionsOpen = false
+    tagInput?.focus()
+  }
+
+  function selectSuggestedTag(value: string) {
+    addTag(value)
+    // Keep the catalogue open for subsequent selections.
+    tagInput?.focus()
+  }
+
   function removeTag(index: number) {
     tags = tags.filter((_, tagIndex) => tagIndex !== index)
     invalidateSimilarity()
+    tagInput?.focus()
   }
 
-  function onTagKeydown(event: KeyboardEvent) {
+  function closeTagSuggestions() {
+    tagSuggestionsOpen = false
+    tagInput?.focus()
+  }
+
+  async function onTagKeydown(event: KeyboardEvent) {
+    if (event.isComposing) return
     if (event.key === 'Enter' || event.key === ',') {
       event.preventDefault()
-      addTag()
+      commitTypedTag()
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      tagSuggestionsOpen = true
+      await tick()
+      tagSuggestionGroup?.querySelector<HTMLButtonElement>('button')?.focus()
+    } else if (event.key === 'Escape' && tagSuggestionsOpen) {
+      event.preventDefault()
+      closeTagSuggestions()
+    }
+  }
+
+  function onTagSuggestionKeydown(event: KeyboardEvent) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closeTagSuggestions()
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const buttons = Array.from(tagSuggestionGroup?.querySelectorAll('button') ?? [])
+      const index = buttons.indexOf(event.currentTarget as HTMLButtonElement)
+      const next = index + (event.key === 'ArrowDown' ? 1 : -1)
+      if (next < 0) tagInput?.focus()
+      else buttons[next]?.focus()
     }
   }
 
@@ -618,26 +673,58 @@
       </div>
 
     </div>
-    <label class="tag-field">
-        <FieldLabel label={$messages.fieldTags} />
-        <div class="tag-input">
-          {#each tags as tag, index}
-            <span class="tag-chip">{tag}<button type="button" aria-label={`${$messages.editorRemoveTag}: ${tag}`} onclick={() => removeTag(index)}>×</button></span>
-          {/each}
-          <input
-            bind:value={tagDraft}
-            list="known-tags"
-            placeholder={$messages.editorTagsPlaceholder}
-            onkeydown={onTagKeydown}
-          />
-          <button type="button" class="add-tag" onclick={() => addTag()}>{$messages.editorAddTag}</button>
+    <div class="tag-field">
+      <label for="editor-tag-draft"><FieldLabel label={$messages.fieldTags} /></label>
+      <div class="tag-input">
+        {#each tags as tag, index}
+          <span class="tag-chip">{tag}<button type="button" aria-label={`${$messages.editorRemoveTag}: ${tag}`} onclick={() => removeTag(index)}>×</button></span>
+        {/each}
+        <input
+          id="editor-tag-draft"
+          bind:this={tagInput}
+          bind:value={tagDraft}
+          placeholder={$messages.editorTagsPlaceholder}
+          aria-describedby={tagSuggestionsOpen ? "editor-tag-help" : undefined}
+          oninput={() => { tagSuggestionsOpen = true }}
+          onkeydown={onTagKeydown}
+        />
+        <button type="button" class="add-tag" onclick={commitTypedTag}>{$messages.editorAddTag}</button>
+        <button
+          type="button"
+          class="tag-picker-toggle"
+          aria-expanded={tagSuggestionsOpen}
+          aria-controls="editor-tag-suggestions"
+          onclick={() => { tagSuggestionsOpen = !tagSuggestionsOpen }}
+          onkeydown={(event) => {
+            if (event.key === 'Escape' && tagSuggestionsOpen) {
+              event.preventDefault()
+              closeTagSuggestions()
+            }
+          }}
+        >{tagSuggestionsOpen ? $messages.editorHideTags : $messages.editorShowTags}</button>
+      </div>
+      <div id="editor-tag-suggestions" hidden={!tagSuggestionsOpen}>
+        <div class="tag-suggestion-panel">
+          <p id="editor-tag-help" class="field-help">{$messages.editorTagHelp}</p>
+          <p role="status" class="field-help">{
+            tagSuggestions.length
+              ? formatMessage($messages.editorTagMatches, { count: tagSuggestions.length })
+              : $messages.editorNoTagMatches
+          }</p>
+          <div class="tag-suggestions" role="group" aria-label={$messages.editorAvailableTags} bind:this={tagSuggestionGroup}>
+            {#each tagSuggestions as option (normalized(option.value))}
+              <button
+                type="button"
+                class="tag-option"
+                aria-label={`${$messages.editorSelectTag}: ${option.value}`}
+                onclick={() => selectSuggestedTag(option.value)}
+                onkeydown={onTagSuggestionKeydown}
+              >{option.value} ({option.count})</button>
+            {/each}
+          </div>
         </div>
-        <datalist id="known-tags">
-          {#each metadataOptions.tags.filter((option) => normalized(option.value) !== normalized(topic)) as option}
-            <option value={option.value}>{option.value} ({option.count})</option>
-          {/each}
-        </datalist>
-    </label>
+      </div>
+    </div>
 
     <details bind:this={advancedMetadata} class="advanced-options" data-testid="editor-advanced-metadata">
       <summary>{$messages.editorAdvancedMetadata}</summary>
@@ -986,6 +1073,7 @@
   .field-help { font-size: 0.75rem; color: var(--muted); }
   .delete-action { border: 1px solid #a22; border-radius: var(--radius-sm); background: var(--color-surface); color: #8b1717; font-weight: 700; padding: 6px 10px; }
   .delete-action:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .tag-field { display: grid; gap: var(--space-2); }
   .tag-input { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
   .tag-input input { flex: 1 1 13rem; width: auto; }
 
@@ -1014,6 +1102,39 @@
   .tag-chip button, .add-tag, .topic-suggestion button { border: 0; border-radius: 6px; background: var(--color-brand-700); color: white; cursor: pointer; padding: 3px 7px; }
   .tag-chip button { min-width: var(--space-6); min-height: var(--space-6); flex-shrink: 0; padding: 0 var(--space-1); }
   .add-tag { min-height: var(--control-height); padding: var(--space-2) var(--space-3); }
+  .tag-picker-toggle, .tag-option {
+    min-height: var(--control-height);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+  .tag-picker-toggle:focus-visible, .tag-option:focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  .tag-suggestion-panel {
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
+  }
+  .tag-suggestion-panel p { margin: 0; }
+  .tag-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: start;
+    gap: var(--space-2);
+    max-height: 12rem;
+    overflow-y: auto;
+    padding: var(--space-1);
+  }
   .topic-suggestion { padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fffdf9; }
 
   .advanced-options {
