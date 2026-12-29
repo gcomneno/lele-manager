@@ -549,6 +549,11 @@ Gli endpoint principali comprendono:
 - `POST /train/topic`;
 - `POST /lessons/search`.
 
+Il parametro `q` dell’endpoint legacy `GET /lessons` cerca una sottostringa
+letterale nel testo della lezione, senza distinzione tra maiuscole e minuscole,
+inclusa la punteggiatura di formattazione. Non interpreta espressioni regolari.
+`POST /lessons/search`, usato da Browse, mantiene la ricerca ibrida.
+
 Gli endpoint di similarità accettano `explain=true`, dove documentato, per
 includere rank, topic e metadati sui tag condivisi.
 

@@ -2969,7 +2969,7 @@ def list_lessons(
     # Filtro testuale
     if q:
         q_lower = q.lower()
-        df = df[df["text"].astype(str).str.lower().str.contains(q_lower, na=False)]
+        df = df[df["text"].astype(str).str.lower().str.contains(q_lower, regex=False, na=False)]
 
     # Filtro per topic
     if topic:

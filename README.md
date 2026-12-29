@@ -570,6 +570,11 @@ Main endpoints include:
 - `POST /train/topic`;
 - `POST /lessons/search`.
 
+The legacy `GET /lessons` query parameter `q` matches a literal,
+case-insensitive substring in the lesson text, including formatting punctuation.
+It does not interpret regular expressions. `POST /lessons/search`, used by
+Browse, retains its hybrid search semantics.
+
 Similarity endpoints accept `explain=true` where documented to include rank,
 topic, and shared-tag metadata.
 

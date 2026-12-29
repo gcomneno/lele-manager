@@ -71,3 +71,47 @@ def test_post_lessons_search_deterministic_ordering_importance_created_at_id(cli
     ids = [x["id"] for x in r.json()]
     # importance DESC, created_at DESC, id ASC (created_at missing last among same importance) (date missing last among same importance)
     assert ids == ["b", "a", "d", "c"]
+
+
+def test_formatted_search_is_safe_and_scoped_to_active_vault(tmp_path, monkeypatch):
+    from lele_manager.core.vault import import_vault_to_jsonl, write_lesson_markdown
+    from lele_manager.core.vault_registry import VaultRegistryStore
+
+    first_root, second_root = tmp_path / "a", tmp_path / "b"
+    first_root.mkdir()
+    second_root.mkdir()
+    monkeypatch.setenv("LELE_VAULT_DIR", str(first_root))
+    monkeypatch.setenv("LELE_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("LELE_CACHE_DIR", str(tmp_path / "cache"))
+    monkeypatch.setattr(server, "DATA_PATH", None)
+    monkeypatch.setattr(server, "MODEL_PATH", None)
+    store = VaultRegistryStore()
+    first = store.bootstrap()
+    second = store.register("B", second_root)
+
+    for item, marker in ((first, "Alpha"), (second, "Beta")):
+        context = store.context_for(item)
+        write_lesson_markdown(
+            context.vault_dir, lesson_id="shared/format", body=f"{marker} **Banana** [draft]",
+            topic="test", source="note", importance=3, tags=[], date="2026-01-01",
+        )
+        write_lesson_markdown(
+            context.vault_dir, lesson_id="shared/other", body="Other text",
+            topic="test", source="note", importance=3, tags=[], date="2026-01-01",
+        )
+        import_vault_to_jsonl(context.vault_dir, context.projection_path)
+
+    client = TestClient(server.app, raise_server_exceptions=False)
+    for item, marker in ((first, "Alpha"), (second, "Beta")):
+        store.activate(item.id)
+        for query in ("**banana**", "[draft]"):
+            legacy = client.get("/lessons", params={"q": query})
+            browse = client.post("/lessons/search", json={"q": query})
+            for response in (legacy, browse):
+                assert response.status_code == 200, response.text
+                assert [result["id"] for result in response.json()] == ["shared/format"]
+                assert marker in response.json()[0]["text"]
+        # Regex syntax is ordinary literal text, not a match-all operator.
+        wildcard = client.get("/lessons", params={"q": ".*"})
+        assert wildcard.status_code == 200
+        assert wildcard.json() == []
