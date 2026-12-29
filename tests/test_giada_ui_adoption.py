@@ -128,9 +128,11 @@ def test_detail_editor_and_duplicate_controls_use_giada_ui() -> None:
     assert "from 'giadaware-ui-components'" in detail
     assert "from 'giadaware-ui-components/studio'" in detail
     assert "<Panel" in detail
-    # Modify, Inspect, and explicit Record review are maintained Giada UI
-    # controls; Delete remains a local destructive button with stronger styling.
-    assert detail.count("<Button") == 3
+    # Modify, related creation, Inspect and explicit Record review remain Giada UI controls.
+    # Delete remains a local destructive button with stronger styling.
+    assert detail.count("<Button") == 4
+    assert "fromId: lesson!.id" in detail
+    assert "onclick={inspectSimilarity}" in detail
     assert "<FormStatus" in detail
     assert '<section class="card main-pane">' not in detail
     assert '<button class="btn' not in detail
@@ -138,8 +140,10 @@ def test_detail_editor_and_duplicate_controls_use_giada_ui() -> None:
     assert "from 'giadaware-ui-components'" in editor
     assert "from 'giadaware-ui-components/studio'" in editor
     assert "<Panel" in editor
-    # Save, explicit similarity-check and return-to-top are Giada UI buttons.
-    assert editor.count("<Button") == 3
+    # Preserve the three existing actions and explicit inheritance Apply/Cancel.
+    assert editor.count("<Button") == 5
+    assert "onclick={applyInheritance}" in editor
+    assert "onclick={cancelInheritance}" in editor
     assert "onclick={checkSimilarity}" in editor
     assert "onclick={saveWithValidationFocus}" in editor
     assert "onclick={returnToEditorTop}" in editor

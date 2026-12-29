@@ -2,7 +2,7 @@ export type Route =
   | { view: 'dashboard' }
   | { view: 'browse' }
   | { view: 'detail'; id: string }
-  | { view: 'editor'; id?: string }
+  | { view: 'editor'; id?: string; fromId?: string }
   | { view: 'vault' }
   | { view: 'ops' }
   | { view: 'duplicates' }
@@ -28,6 +28,14 @@ export function parseRoute(hash = location.hash): Route {
   if (path === '/settings') return { view: 'settings' }
   if (path === '/about') return { view: 'about' }
   if (path === '/editor') return { view: 'editor' }
+  const inheritanceMatch = path.match(/^\/editor\?from=([^&]+)$/)
+  if (inheritanceMatch) {
+    try {
+      return { view: 'editor', fromId: decodeURIComponent(inheritanceMatch[1]) }
+    } catch {
+      return { view: 'editor' }
+    }
+  }
 
   const editorMatch = path.match(/^\/editor\/(.+)$/)
   if (editorMatch) return { view: 'editor', id: decodeURIComponent(editorMatch[1]) }
@@ -63,7 +71,8 @@ export function routeToHash(route: Route): string {
     case 'about':
       return '#/about'
     case 'editor':
-      return route.id ? `#/editor/${encodeURIComponent(route.id)}` : '#/editor'
+      if (route.id) return `#/editor/${encodeURIComponent(route.id)}`
+      return route.fromId ? `#/editor?from=${encodeURIComponent(route.fromId)}` : '#/editor'
     case 'detail':
       return `#/lesson/${encodeURIComponent(route.id)}`
   }

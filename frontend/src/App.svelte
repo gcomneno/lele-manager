@@ -40,7 +40,9 @@
   {:else if route.view === 'detail'}
     <Detail id={route.id} />
   {:else if route.view === 'editor'}
-    <Editor id={route.id} />
+    {#key route.id ? `edit:${route.id}` : `new:${route.fromId ?? ''}`}
+      <Editor id={route.id} fromId={route.fromId} />
+    {/key}
   {:else if route.view === 'vault'}
     <Vault />
   {:else if route.view === 'ops'}
