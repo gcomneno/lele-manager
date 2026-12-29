@@ -1,6 +1,43 @@
 import type { Messages } from "./en";
 
 export const it = {
+  // Safe, actionable messages for ordinary GUI error feedback.
+  userErrorUnconfirmed: "Non è stato possibile confermare l’operazione. Controlla lo stato attuale e la Diagnostica prima di riprovare.",
+  userErrorInvalidInput: "Alcuni valori non sono validi. Controlla i campi obbligatori e i valori consentiti, poi riprova.",
+  userErrorAccessDenied: "Accesso negato. Controlla i permessi prima di riprovare.",
+  userErrorNotFound: "L’elemento richiesto non è più disponibile. Ricarica la vista e controlla la selezione.",
+  userErrorConflict: "I dati sono cambiati o sono in conflitto con dati esistenti. Ricarica la vista prima di riprovare.",
+  userErrorLessonCollision: "Esiste già una LeLe con la stessa identità o destinazione. Controlla la LeLe esistente prima di salvare di nuovo.",
+  userErrorDoctorExternalLink: "Un file Markdown punta fuori dal Vault. Controlla e correggi il collegamento esterno prima di ripetere il controllo.",
+  userErrorDuplicateMissing: "Questa coppia non ha un’identità canonica necessaria. Ripara il Vault prima di risolverla.",
+  userErrorDuplicateUnavailable: "Non è possibile risolvere questa coppia in sicurezza. Esegui il controllo del Vault prima di continuare.",
+  userErrorAmbiguousLesson: "Più LeLe canoniche corrispondono a questo elemento. Risolvi le identità duplicate in Vault Doctor prima di continuare.",
+  userErrorRevisionHistory: "La cronologia non corrisponde alla LeLe corrente o richiede un recupero. Controlla la Diagnostica prima di modificare di nuovo.",
+  userErrorSaveUnconfirmed: "Non è stato possibile confermare il salvataggio. Conserva la bozza e controlla il Vault prima di riprovare.",
+  userErrorEditorialLedger: "Il registro dei codici editoriali non è disponibile. Controlla il Vault e la Diagnostica prima di creare un’altra LeLe.",
+  userErrorVaultAccess: "Il Vault o i suoi dati locali non sono disponibili. Controlla posizione e permessi in Vault o Diagnostica.",
+  userErrorVaultActivation: "Non è stato possibile attivare il Vault selezionato. Il Vault precedente rimane attivo. Controlla la disponibilità e riprova.",
+  userErrorVaultMigration: "Il registro dei Vault richiede un recupero della migrazione. Controlla la Diagnostica prima di modificare un Vault.",
+  userErrorSnapshotInvalid: "L’istantanea non è valida, è vuota o non è supportata. Seleziona un’istantanea valida e crea una nuova anteprima.",
+  userErrorSnapshotRolledBack: "Il ripristino non è stato completato; lo stato canonico precedente è stato recuperato. Controlla il Vault prima di riprovare.",
+  userErrorSnapshotUnconfirmed: "Il ripristino non è stato completato e il recupero non è confermato. Controlla il Vault e la Diagnostica prima di tentare un altro ripristino.",
+  userErrorTransferConflict: "L’origine o la destinazione contiene dati in conflitto. Controlla la selezione e crea una nuova anteprima di trasferimento.",
+  userErrorDangerConfirmation: "La conferma non corrisponde all’operazione prevista. Controlla l’anteprima e inserisci la conferma richiesta.",
+  userErrorDangerBackup: "Non è stato possibile verificare il backup di protezione. Non riprovare prima di aver controllato il backup e il Vault.",
+  userErrorDangerUnsafe: "L’operazione selezionata non può essere eseguita in sicurezza. Controlla il Vault e la sua anteprima prima di continuare.",
+  userErrorBrokenReferences: "Alcune LeLe di riferimento mancano. Controlla e correggi i riferimenti prima di continuare.",
+  userErrorProviderTimeout: "Il servizio esterno non ha risposto in tempo. Riprova più tardi.",
+  userErrorProviderUnavailable: "Il servizio esterno facoltativo non è disponibile. Controlla la configurazione o continua senza questa funzione.",
+  userErrorConsentRequired: "È necessaria un’approvazione esplicita per l’elaborazione esterna. Controlla la richiesta e approva solo se vuoi continuare.",
+  userErrorProviderInvalid: "Il servizio esterno ha restituito un risultato inutilizzabile. Controlla i dati e riprova più tardi.",
+  userErrorCandidateStorage: "L’archivio della raccolta non è disponibile. Controlla la Diagnostica e la raccolta corrente prima di riprovare.",
+  userErrorCandidateStale: "Il candidato è cambiato o non si trova più nello stato di revisione richiesto. Ricaricalo prima di continuare.",
+  userErrorCandidateConflict: "Il candidato è in conflitto con dati già presenti nella raccolta. Controlla la raccolta prima di riprovare.",
+  userErrorApprovalCollision: "La destinazione canonica è in conflitto con una LeLe esistente. Controlla il Vault prima di approvare di nuovo.",
+  userErrorPartialIngestion: "Solo una parte dell’operazione di raccolta è stata completata. Controlla la raccolta prima di acquisire di nuovo.",
+  userErrorPartialApproval: "La LeLe canonica esiste, ma l’approvazione del candidato non è confermata. Controlla il Vault e la raccolta prima di approvare di nuovo.",
+  userErrorRollbackRefresh: "Il ripristino canonico è riuscito, ma i dati derivati non sono stati aggiornati. I risultati di ricerca e similarità potrebbero non essere aggiornati.",
+
   brandBrowseAccessible: "LeLe Manager, esplora",
   brandHomeAccessible: "LeLe Manager, dashboard",
   dashboardTitle: "Dashboard",
@@ -524,7 +561,7 @@ export const it = {
   vaultRestoreSuccess:
     "Lo stato canonico del Vault è stato ripristinato e i dati derivati sono stati riconciliati.",
   vaultRestorePartial:
-    "Lo stato canonico del Vault è stato ripristinato, ma i dati derivati richiedono attenzione: {error}",
+    "Lo stato canonico del Vault è stato ripristinato, ma i dati derivati richiedono attenzione. Aggiornali da Sistema prima di continuare.",
   vaultRestoreFailed: "Impossibile ripristinare lo snapshot.",
   vaultRestoreNeedPreview:
     "Scegli uno snapshot e validalo prima del ripristino.",
@@ -938,13 +975,6 @@ export const it = {
   tritaleleOutcomeIdentical: "identico",
 
   tritaleleFileReadError: "Impossibile leggere il file selezionato.",
-  tritaleleContextError: "{context}: {error}",
-  tritaleleConflict: "Conflitto (409{code}). Ricarica il candidato e riprova.",
-  tritaleleInvalidData:
-    "Dati non validi (422). Controlla i campi della richiesta.",
-  tritaleleOperationalError:
-    "Errore operativo (503{code}). I dati già persistiti restano visibili.",
-  tritaleleInvalidRequest: "Richiesta non valida{code}.",
   tritaleleSourceRequired: "Testo sorgente e nome logico sono obbligatori.",
   tritalelePreviewFailed: "Anteprima non riuscita",
   tritalelePreviewRequired:
@@ -981,6 +1011,6 @@ export const it = {
   tritaleleApprovalIdentical:
     "Approvazione verificata: file canonico identico {path}.",
   tritaleleApprovalPartialRefresh:
-    "Approvazione persistita, ma refresh della proiezione fallito (partial_refresh). Verifica i read-back separati.",
+    "L’approvazione è stata salvata, ma l’aggiornamento della proiezione non è riuscito. Verifica le riletture prima di approvare di nuovo.",
   tritaleleApprovalFailed: "Approvazione non riuscita",
 } satisfies Messages;

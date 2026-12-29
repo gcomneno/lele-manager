@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { onMount } from 'svelte'
   import { FormStatus } from 'giadaware-ui-components'
   import {
@@ -79,7 +80,7 @@
       summary = await api.dashboardSummary()
     } catch (e) {
       summary = null
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }

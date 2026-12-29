@@ -1,4 +1,41 @@
 export const en = {
+  // Safe, actionable messages for ordinary GUI error feedback.
+  userErrorUnconfirmed: "The operation could not be confirmed. Check the current state and Diagnostics before retrying.",
+  userErrorInvalidInput: "Some values are invalid. Check the required fields and allowed values, then try again.",
+  userErrorAccessDenied: "Access was denied. Check your permissions before retrying.",
+  userErrorNotFound: "The requested item is no longer available. Reload the current view and check your selection.",
+  userErrorConflict: "The data has changed or conflicts with existing data. Reload the current view before retrying.",
+  userErrorLessonCollision: "A LeLe with the same identity or destination already exists. Review the existing LeLe before saving again.",
+  userErrorDoctorExternalLink: "A Markdown file points outside the Vault. Inspect and correct the external link before running the check again.",
+  userErrorDuplicateMissing: "This pair is missing a canonical identity. Repair the Vault before resolving it.",
+  userErrorDuplicateUnavailable: "This pair cannot be resolved safely. Inspect Vault Doctor before continuing.",
+  userErrorAmbiguousLesson: "More than one canonical LeLe matches this item. Resolve the duplicate identities in Vault Doctor before continuing.",
+  userErrorRevisionHistory: "The revision history does not match the current LeLe or requires recovery. Check Diagnostics before editing again.",
+  userErrorSaveUnconfirmed: "The save could not be confirmed. Keep your draft and check the Vault before retrying.",
+  userErrorEditorialLedger: "The editorial code registry is unavailable. Check the Vault and Diagnostics before creating another LeLe.",
+  userErrorVaultAccess: "The Vault or its local records are unavailable. Check the configured location and permissions in Vault or Diagnostics.",
+  userErrorVaultActivation: "The selected Vault could not be activated. The previous Vault remains active. Check availability and try again.",
+  userErrorVaultMigration: "The Vault registry requires migration recovery. Check Diagnostics before changing any Vault.",
+  userErrorSnapshotInvalid: "The snapshot is invalid, empty or unsupported. Select a valid snapshot and create a new preview.",
+  userErrorSnapshotRolledBack: "Restore did not complete; the previous canonical state was recovered. Inspect the Vault before retrying.",
+  userErrorSnapshotUnconfirmed: "Restore did not complete and recovery is not confirmed. Inspect the Vault and Diagnostics before attempting another restore.",
+  userErrorTransferConflict: "The source or destination contains conflicting data. Review the selection and create a new transfer preview.",
+  userErrorDangerConfirmation: "The confirmation does not match the planned operation. Review the preview and enter the requested confirmation.",
+  userErrorDangerBackup: "The protective backup could not be verified. Do not retry until you have checked the backup and Vault.",
+  userErrorDangerUnsafe: "The selected operation cannot be performed safely. Review the Vault and its preview before continuing.",
+  userErrorBrokenReferences: "Some referenced LeLe are missing. Review and repair the references before continuing.",
+  userErrorProviderTimeout: "The external service did not respond in time. Try again later.",
+  userErrorProviderUnavailable: "The optional external service is unavailable. Check its configuration or continue without this feature.",
+  userErrorConsentRequired: "Explicit approval is required before external processing. Review the request and approve only if you wish to continue.",
+  userErrorProviderInvalid: "The external service returned an unusable result. Review the input and try again later.",
+  userErrorCandidateStorage: "The collection storage is unavailable. Check Diagnostics and the current collection before retrying.",
+  userErrorCandidateStale: "The candidate changed or is no longer in the required review state. Reload it before continuing.",
+  userErrorCandidateConflict: "The candidate conflicts with existing collection data. Review the collection before retrying.",
+  userErrorApprovalCollision: "The canonical destination conflicts with an existing LeLe. Review the Vault before approving again.",
+  userErrorPartialIngestion: "Only part of the collection operation completed. Review the collection before staging again.",
+  userErrorPartialApproval: "The canonical LeLe exists, but candidate approval is not confirmed. Check the Vault and collection before approving again.",
+  userErrorRollbackRefresh: "The canonical rollback succeeded, but derived data could not be refreshed. Search and similarity results may be stale.",
+
   brandBrowseAccessible: "LeLe Manager, browse",
   brandHomeAccessible: "LeLe Manager, dashboard",
   dashboardTitle: "Dashboard",
@@ -511,7 +548,7 @@ export const en = {
   vaultRestoreSuccess:
     "Canonical Vault state was restored and derived data was reconciled.",
   vaultRestorePartial:
-    "Canonical Vault state was restored, but derived data needs attention: {error}",
+    "Canonical Vault state was restored, but derived data needs attention. Refresh it from System before continuing.",
   vaultRestoreFailed: "Could not restore the snapshot.",
   vaultRestoreNeedPreview:
     "Choose a snapshot and validate it before restoring.",
@@ -920,13 +957,6 @@ export const en = {
   tritaleleOutcomeIdentical: "identical",
 
   tritaleleFileReadError: "Unable to read the selected file.",
-  tritaleleContextError: "{context}: {error}",
-  tritaleleConflict:
-    "Conflict (409{code}). Reload the candidate and try again.",
-  tritaleleInvalidData: "Invalid data (422). Check the request fields.",
-  tritaleleOperationalError:
-    "Operational error (503{code}). Persisted data remains visible.",
-  tritaleleInvalidRequest: "Invalid request{code}.",
   tritaleleSourceRequired: "Source text and logical name are required.",
   tritalelePreviewFailed: "Preview failed",
   tritalelePreviewRequired: "Create a new preview before staging.",
@@ -962,7 +992,7 @@ export const en = {
   tritaleleApprovalIdentical:
     "Approval verified: canonical file is identical at {path}.",
   tritaleleApprovalPartialRefresh:
-    "Approval persisted, but projection refresh failed (partial_refresh). Check the separate read-backs.",
+    "Approval persisted, but projection refresh failed. Check the separate read-backs before approving again.",
   tritaleleApprovalFailed: "Approval failed",
 } as const;
 

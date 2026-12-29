@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { api, type TimelineResponse } from '../lib/api'
   import { navigate } from '../lib/router'
   import { formatMessage, messages } from '../lib/i18n'
@@ -30,7 +31,7 @@
       const slug = key.replace(/[^\w.-]+/g, '-')
       downloadMarkdown(markdown, `lele-timeline-${slug}.md`)
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       exportingKey = ''
     }
@@ -43,7 +44,7 @@
       timeline = await api.statsTimeline(groupBy)
     } catch (e) {
       timeline = null
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }

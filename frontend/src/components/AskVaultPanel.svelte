@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { FormStatus } from 'giadaware-ui-components'
   import {
     Button,
@@ -61,7 +62,7 @@
         question: normalized,
       })
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       busy = false
     }

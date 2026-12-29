@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { onMount } from 'svelte'
   import { FormStatus } from 'giadaware-ui-components'
   import type { FormStatusTone } from 'giadaware-ui-components'
@@ -77,10 +78,7 @@
       else transferLessons = []
 
       if (!status.exists) {
-        error = formatMessage(
-          $messages.vaultNotFound,
-          { path: status.vault_dir },
-        )
+        error = $messages.userErrorVaultAccess
         treeData = null
         return
       }
@@ -88,7 +86,7 @@
       treeData = await api.vaultTree()
     } catch (e) {
       treeData = null
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }
@@ -102,27 +100,27 @@
       vaultPath = ''
       managementMessage = ''
       await load()
-    } catch (e) { managementMessage = e instanceof Error ? e.message : String(e) }
+    } catch (e) { managementMessage = presentError(e, $messages) }
   }
 
   async function activate(id: string) {
     try {
       await api.activateVault(id)
       window.location.reload()
-    } catch (e) { managementMessage = e instanceof Error ? e.message : String(e) }
+    } catch (e) { managementMessage = presentError(e, $messages) }
   }
 
   async function rename(vault: ManagedVault) {
     const name = window.prompt($messages.vaultRenamePrompt, vault.name)
     if (!name) return
     try { await api.renameVault(vault.id, name); await load() }
-    catch (e) { managementMessage = e instanceof Error ? e.message : String(e) }
+    catch (e) { managementMessage = presentError(e, $messages) }
   }
 
   async function remove(vault: ManagedVault) {
     if (!window.confirm(formatMessage($messages.vaultRemoveConfirm, { name: vault.name }))) return
     try { await api.removeVault(vault.id); await load() }
-    catch (e) { managementMessage = e instanceof Error ? e.message : String(e) }
+    catch (e) { managementMessage = presentError(e, $messages) }
   }
 
   async function doImport() {
@@ -135,7 +133,7 @@
       importTone = 'success'
       await load()
     } catch (e) {
-      importMsg = e instanceof Error ? e.message : String(e)
+      importMsg = presentError(e, $messages)
       importTone = 'error'
     }
   }
@@ -154,7 +152,7 @@
       snapshotMessage = formatMessage($messages.vaultSnapshotCreated, { name: vault.name })
       snapshotTone = 'success'
     } catch (e) {
-      snapshotMessage = e instanceof Error ? e.message : $messages.vaultSnapshotFailed
+      snapshotMessage = presentError(e, $messages)
       snapshotTone = 'error'
     } finally { snapshotBusy = false }
   }
@@ -205,7 +203,7 @@
     } catch (e) {
       if (requestVersion === previewRequestVersion) {
         restorePreview = null
-        restoreMessage = e instanceof Error ? e.message : $messages.vaultRestoreFailed
+        restoreMessage = presentError(e, $messages)
         restoreTone = 'error'
       }
     } finally {
@@ -231,15 +229,17 @@
     restoreTone = 'info'
     try {
       const result = await api.restoreVaultSnapshot(restoreTargetId, restoreArtifact, restorePreview.plan_digest)
-      restoreTone = result.derived_reconciled ? 'success' : 'error'
-      restoreMessage = result.derived_reconciled
-        ? $messages.vaultRestoreSuccess
-        : formatMessage($messages.vaultRestorePartial, { error: result.derived_error ?? '' })
+      restoreTone = result.canonical_restored !== true ? 'error' : result.derived_reconciled ? 'success' : 'warning'
+      restoreMessage = result.canonical_restored !== true
+        ? $messages.userErrorSnapshotUnconfirmed
+        : result.derived_reconciled
+          ? $messages.vaultRestoreSuccess
+          : $messages.vaultRestorePartial
       restorePreview = null
       restoreConfirmation = ''
       await load()
     } catch (e) {
-      restoreMessage = e instanceof Error ? e.message : $messages.vaultRestoreFailed
+      restoreMessage = presentError(e, $messages)
       restoreTone = 'error'
     } finally {
       restoreBusy = false
@@ -296,7 +296,7 @@
       if (version === transferSourceRequestVersion && transferSourceId === sourceId) transferLessons = lessons
     } catch (e) {
       if (version === transferSourceRequestVersion) {
-        transferMessage = e instanceof Error ? e.message : $messages.vaultTransferFailed
+        transferMessage = presentError(e, $messages)
         transferTone = 'error'
       }
     } finally { if (version === transferSourceRequestVersion) transferSourceBusy = false }
@@ -336,7 +336,7 @@
     } catch (e) {
       if (version === transferRequestVersion) {
         transferPreview = null
-        transferMessage = e instanceof Error ? e.message : $messages.vaultTransferFailed
+        transferMessage = presentError(e, $messages)
         transferTone = 'error'
       }
     } finally { if (version === transferRequestVersion) transferPreviewBusy = false }
@@ -398,7 +398,7 @@
       transferTone = completedTone
       transferMessage = completedMessage
     } catch (e) {
-      transferMessage = e instanceof Error ? e.message : $messages.vaultTransferFailed
+      transferMessage = presentError(e, $messages)
       transferTone = 'error'
     } finally { transferExecuting = false }
   }

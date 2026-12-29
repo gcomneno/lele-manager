@@ -84,9 +84,28 @@ test('snapshots an explicit Vault and restores it into another Vault only after 
     await expect(page.getByTestId('shell-workspace')).toHaveText(active.display_name)
     expect((await readFile(sourcePath)).toString()).toContain('A stays untouched.')
 
+    // A confirmed canonical restore with a failed derived refresh is a warning,
+    // not a failed canonical operation. Only the response is synthetic here.
+    await page.getByLabel('Snapshot file').setInputFiles({ name: download.suggestedFilename(), mimeType: 'application/zip', buffer: artifact })
+    await page.getByRole('button', { name: 'Validate and preview restore' }).click()
+    await expect(page.getByRole('heading', { name: 'Restore preview' })).toBeVisible()
+    await page.getByLabel('Type the target Vault name to confirm').fill(targetName)
+    const restoreRoute = `**/vaults/${vaultBId}/restore?*`
+    await page.route(restoreRoute, route => route.fulfill({ json: {
+      canonical_restored: true, derived_reconciled: false,
+      derived_error: 'SYNTHETIC_PRIVATE_RESTORE_ERROR',
+    } }))
+    await restoreButton.click()
+    const warning = page.getByRole('status').filter({ hasText: 'Canonical Vault state was restored, but derived data needs attention. Refresh it from System before continuing.' })
+    await expect(warning).toBeVisible()
+    await expect(warning).toHaveAttribute('aria-live', 'polite')
+    await expect(page.locator('body')).not.toContainText('SYNTHETIC_PRIVATE_RESTORE_ERROR')
+    await page.unroute(restoreRoute)
+
     await page.getByLabel('Snapshot file').setInputFiles({ name: 'malformed.zip', mimeType: 'application/zip', buffer: Buffer.from('not a zip') })
     await page.getByRole('button', { name: 'Validate and preview restore' }).click()
-    await expect(page.getByText('snapshot artifact is not a valid ZIP archive')).toBeVisible()
+    await expect(page.getByRole('alert').filter({ hasText: 'The snapshot is invalid, empty or unsupported. Select a valid snapshot and create a new preview.' })).toBeVisible()
+    await expect(page.locator('body')).not.toContainText('snapshot artifact is not a valid ZIP archive')
     expect((await readFile(join(vaultB, 'snapshots', 'source.md'))).toString()).toContain('A stays untouched.')
 
   } finally {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError, presentDuplicateProblem } from '../lib/userErrors'
   import { tick } from 'svelte'
   import { FormStatus } from 'giadaware-ui-components'
   import {
@@ -171,7 +172,7 @@
       report = response
       appliedQuery = { minScore: parsedMinScore, exactOnly: requestedExactOnly, limit: parsedLimit }
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }
@@ -189,7 +190,7 @@
         limit: appliedQuery.limit,
       })
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }
@@ -299,7 +300,7 @@
         notice = $messages.duplicatesStale
         await rerunApplied()
       } else {
-        notice = e instanceof Error ? e.message : String(e)
+        notice = presentError(e, $messages)
       }
     } finally {
       submitting = false
@@ -353,7 +354,7 @@
         notice = $messages.duplicatesStale
         await rerunApplied()
       } else {
-        notice = e instanceof Error ? e.message : String(e)
+        notice = presentError(e, $messages)
       }
     } finally {
       submitting = false
@@ -554,7 +555,7 @@
                 <button type="button" onclick={() => openResolution(pair, 'merge')}>{$messages.duplicatesMerge}</button>
               </div>
             {:else}
-              <FormStatus message={pair.resolution_problem || $messages.duplicatesUnsafeIdentity} tone="warning" style="--giu-form-status-padding: var(--space-2) var(--space-3)" />
+              <FormStatus message={presentDuplicateProblem(pair.resolution_problem, $messages)} tone="warning" style="--giu-form-status-padding: var(--space-2) var(--space-3)" />
             {/if}
           </article>
         {/each}

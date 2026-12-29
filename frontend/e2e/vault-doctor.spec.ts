@@ -109,8 +109,10 @@ test.describe('ops: vault doctor', () => {
     await openDoctor(page)
 
     await expect(
-      page.locator('.doctor').getByText('file Markdown fuori dalla radice del vault'),
+      page.locator('.doctor').getByRole('alert').filter({ hasText: 'A Markdown file points outside the Vault. Inspect and correct the external link before running the check again.' }),
     ).toBeVisible()
+    await expect(page.locator('.doctor')).not.toContainText('file Markdown fuori dalla radice del vault')
+    await expect(page.locator('.doctor')).not.toContainText(externalMarkdown)
     await expect(page.getByText('Vault healthy')).toHaveCount(0)
     await expect(page.getByText('Vault not healthy')).toHaveCount(0)
   })
@@ -130,7 +132,8 @@ test.describe('ops: vault doctor', () => {
     })
     await page.getByRole('button', { name: 'Run check' }).click()
 
-    await expect(page.locator('.doctor').getByText('vault inspection failed for E2E')).toBeVisible()
+    await expect(page.locator('.doctor').getByRole('alert')).toHaveText('The operation could not be confirmed. Check the current state and Diagnostics before retrying.')
+    await expect(page.locator('.doctor')).not.toContainText('vault inspection failed for E2E')
     await expect(page.getByText('Vault healthy')).toHaveCount(0)
     await expect(page.getByText('Vault not healthy')).toHaveCount(0)
     await expect(page.locator('.doctor').getByText('1 file checked')).toHaveCount(0)

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { onMount } from 'svelte'
   import { FormStatus } from 'giadaware-ui-components'
   import {
@@ -62,7 +63,7 @@
       runtime = await api.settingsRuntime()
     } catch (err) {
       runtime = null
-      error = err instanceof Error ? err.message : String(err)
+      error = presentError(err, $messages)
     } finally {
       loading = false
     }
@@ -93,7 +94,7 @@
       diagnostics = payload
       diagnosticsText = JSON.stringify(payload, null, 2)
     } catch (err) {
-      diagnosticsError = err instanceof Error ? err.message : String(err)
+      diagnosticsError = presentError(err, $messages)
     } finally {
       diagnosticsLoading = false
     }

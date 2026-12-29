@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError, UserInputError } from '../lib/userErrors'
   import { FormStatus } from 'giadaware-ui-components'
   import {
     Button,
@@ -211,7 +212,7 @@
     try {
       metadataOptions = await api.editorMetadataOptions()
     } catch (e) {
-      metadataOptionsError = e instanceof Error ? e.message : String(e)
+      metadataOptionsError = presentError(e, $messages)
     }
   }
 
@@ -303,9 +304,7 @@
 
       similar = []
       similarMeta = null
-      similarError = e instanceof Error
-        ? e.message
-        : String(e)
+      similarError = presentError(e, $messages)
     } finally {
       if (requestVersion === similarRequestVersion) {
         similarLoading = false
@@ -349,15 +348,13 @@
     } catch (e) {
       loadedLesson = null
       canonicalRevision = ''
-      loadError = e instanceof Error
-        ? e.message
-        : String(e)
+      loadError = presentError(e, $messages)
     }
   }
 
   function buildPayload() {
     if (!Number.isInteger(importance) || importance < 1 || importance > 5) {
-      throw new Error($messages.editorImportanceInvalid)
+      throw new UserInputError('editorImportanceInvalid')
     }
 
     const normalizedReviewIntervalDays = (
@@ -375,7 +372,7 @@
         || normalizedReviewIntervalDays > 3650
       )
     ) {
-      throw new Error($messages.editorReviewIntervalInvalid)
+      throw new UserInputError('editorReviewIntervalInvalid')
     }
 
     return {
@@ -425,7 +422,7 @@
 
       if (targetId) {
         if (!canonicalRevision) {
-          throw new Error($messages.editorRevisionMissing)
+          throw new UserInputError('editorRevisionMissing')
         }
 
         lesson = await api.updateLesson(
@@ -488,9 +485,7 @@
         saveTone = 'warning'
         saveMsg = $messages.editorSavedRefreshFailed
       } else {
-        saveMsg = e instanceof Error
-          ? e.message
-          : String(e)
+        saveMsg = presentError(e, $messages, $messages.userErrorSaveUnconfirmed)
       }
     } finally {
       saving = false

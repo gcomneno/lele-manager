@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError, recoveryDiagnostics } from '../lib/userErrors'
   import { onMount } from 'svelte'
   import {
     ApiError,
@@ -114,6 +115,7 @@
   let mutating = $state(false)
   let actionMessage = $state('')
   let actionError = $state('')
+  let actionConflict = $state(false)
   let transitionReason = $state('')
   let similarItems = $state<SimilarItem[]>([])
   let similarLoading = $state(false)
@@ -200,60 +202,6 @@
     }
   }
 
-  function displayError(error: unknown, context: string): string {
-    if (!(error instanceof ApiError)) {
-      return formatMessage(
-        $messages.tritaleleContextError,
-        {
-          context,
-          error:
-            error instanceof Error
-              ? error.message
-              : String(error),
-        },
-      )
-    }
-
-    if (error.status === 409) {
-      return formatMessage(
-        $messages.tritaleleConflict,
-        {
-          code: error.code ? ` · ${error.code}` : '',
-        },
-      )
-    }
-
-    if (error.status === 422) {
-      return $messages.tritaleleInvalidData
-    }
-
-    if (error.status === 503) {
-      return formatMessage(
-        $messages.tritaleleOperationalError,
-        {
-          code: error.code ? ` · ${error.code}` : '',
-        },
-      )
-    }
-
-    if (error.status === 400) {
-      return formatMessage(
-        $messages.tritaleleInvalidRequest,
-        {
-          code: error.code ? ` (${error.code})` : '',
-        },
-      )
-    }
-
-    return formatMessage(
-      $messages.tritaleleContextError,
-      {
-        context,
-        error: error.message,
-      },
-    )
-  }
-
   async function runPreview() {
     if (!sourceContent.trim() || !logicalName.trim()) {
       ingestionError = $messages.tritaleleSourceRequired
@@ -275,10 +223,7 @@
       if (request !== previewRequest || version !== inputVersion) return
       preview = null
       previewVersion = -1
-      ingestionError = displayError(
-        error,
-        $messages.tritalelePreviewFailed,
-      )
+      ingestionError = presentError(error, $messages)
     } finally {
       if (request === previewRequest && version === inputVersion) previewLoading = false
     }
@@ -293,6 +238,7 @@
     const version = inputVersion
     staging = true
     ingestionError = ''
+    recoveryDetails = null
     try {
       const result = ingestionMode === 'semantic'
         ? await api.stageSemanticIngestion(sourcePayload())
@@ -302,11 +248,8 @@
       await loadCandidates()
     } catch (error) {
       if (request !== stageRequest || version !== inputVersion) return
-      ingestionError = displayError(
-        error,
-        $messages.tritaleleStageFailed,
-      )
-      if (error instanceof ApiError) recoveryDetails = error.recovery
+      ingestionError = presentError(error, $messages)
+      if (error instanceof ApiError) recoveryDetails = recoveryDiagnostics(error)
     } finally {
       if (request === stageRequest && version === inputVersion) staging = false
     }
@@ -337,10 +280,7 @@
     } catch (error) {
       if (request !== listRequest) return
       candidates = []
-      candidatesError = displayError(
-        error,
-        $messages.tritaleleCandidateListUnavailable,
-      )
+      candidatesError = presentError(error, $messages)
     } finally {
       if (request === listRequest) candidatesLoading = false
     }
@@ -421,6 +361,7 @@
     detailError = ''
     actionMessage = ''
     actionError = ''
+    actionConflict = false
     resetApprovalState()
     const request = ++detailRequest
     try {
@@ -431,10 +372,7 @@
       void loadSimilarity(result)
     } catch (error) {
       if (request !== detailRequest || selectedId !== item.candidate_id) return
-      detailError = displayError(
-        error,
-        $messages.tritaleleDetailUnavailable,
-      )
+      detailError = presentError(error, $messages)
     } finally {
       if (request === detailRequest && selectedId === item.candidate_id) detailLoading = false
     }
@@ -487,6 +425,7 @@
   }
 
   async function saveRevision() {
+    actionConflict = false
     if (!candidate || candidate.state !== 'staged') return
     const metadata = reviewMetadata()
     if (!proposedText.trim() || !metadata) {
@@ -503,6 +442,8 @@
     const request = ++actionRequest
     mutating = true
     actionError = ''
+    actionConflict = false
+    recoveryDetails = null
     actionMessage = ''
     try {
       const updated = await api.reviseCandidate(captured.candidate_id, {
@@ -519,17 +460,16 @@
       )
     } catch (error) {
       if (request !== actionRequest || selectedId !== captured.candidate_id) return
-      actionError = displayError(
-        error,
-        $messages.tritaleleRevisionFailed,
-      )
-      if (error instanceof ApiError) recoveryDetails = error.recovery
+      actionConflict = error instanceof ApiError && error.status === 409
+      actionError = presentError(error, $messages)
+      if (error instanceof ApiError) recoveryDetails = recoveryDiagnostics(error)
     } finally {
       if (request === actionRequest) mutating = false
     }
   }
 
   async function acceptCandidate() {
+    actionConflict = false
     if (!candidate || candidate.state !== 'staged') return
     if (!candidate.approval_destination) {
       actionError =
@@ -540,6 +480,8 @@
     const request = ++actionRequest
     mutating = true
     actionError = ''
+    actionConflict = false
+    recoveryDetails = null
     actionMessage = ''
     try {
       const updated = await api.acceptCandidate(
@@ -555,17 +497,16 @@
       )
     } catch (error) {
       if (request !== actionRequest || selectedId !== captured.candidate_id) return
-      actionError = displayError(
-        error,
-        $messages.tritaleleAcceptFailed,
-      )
-      if (error instanceof ApiError) recoveryDetails = error.recovery
+      actionConflict = error instanceof ApiError && error.status === 409
+      actionError = presentError(error, $messages)
+      if (error instanceof ApiError) recoveryDetails = recoveryDiagnostics(error)
     } finally {
       if (request === actionRequest) mutating = false
     }
   }
 
   async function rejectCandidate() {
+    actionConflict = false
     if (!candidate || !['staged', 'in_review'].includes(candidate.state)) return
     if (!transitionReason.trim()) {
       actionError =
@@ -576,6 +517,8 @@
     const request = ++actionRequest
     mutating = true
     actionError = ''
+    actionConflict = false
+    recoveryDetails = null
     actionMessage = ''
     try {
       const updated = await api.rejectCandidate(
@@ -591,11 +534,9 @@
       )
     } catch (error) {
       if (request !== actionRequest || selectedId !== captured.candidate_id) return
-      actionError = displayError(
-        error,
-        $messages.tritaleleRejectFailed,
-      )
-      if (error instanceof ApiError) recoveryDetails = error.recovery
+      actionConflict = error instanceof ApiError && error.status === 409
+      actionError = presentError(error, $messages)
+      if (error instanceof ApiError) recoveryDetails = recoveryDiagnostics(error)
     } finally {
       if (request === actionRequest) mutating = false
     }
@@ -627,10 +568,7 @@
       (error) => {
         if (request !== readBackRequest) return
         lessonReadBack = 'error'
-        lessonReadBackMessage = displayError(
-          error,
-          $messages.tritaleleLessonReadbackFailed,
-        )
+        lessonReadBackMessage = presentError(error, $messages)
       },
     )
 
@@ -654,10 +592,7 @@
       (error) => {
         if (request !== readBackRequest) return
         vaultReadBack = 'error'
-        vaultReadBackMessage = displayError(
-          error,
-          $messages.tritaleleVaultReadbackFailed,
-        )
+        vaultReadBackMessage = presentError(error, $messages)
       },
     )
   }
@@ -697,9 +632,10 @@
     approving = true
     mutating = true
     actionError = ''
+    actionConflict = false
+    recoveryDetails = null
     actionMessage = ''
     approvalWarning = ''
-    recoveryDetails = null
     try {
       const result = await api.approveCandidate(captured.candidate_id, captured.revision)
       if (request !== actionRequest || selectedId !== captured.candidate_id) return
@@ -721,15 +657,13 @@
         approvalResult = recovered
         approvalWarning =
           $messages.tritaleleApprovalPartialRefresh
-        recoveryDetails = error.recovery
+        recoveryDetails = recoveryDiagnostics(error)
         await refreshApprovedCandidate(captured.candidate_id, request)
         if (recovered) void runReadBacks(recovered.lesson_id, recovered.relative_vault_path)
       } else {
-        actionError = displayError(
-          error,
-          $messages.tritaleleApprovalFailed,
-        )
-        if (error instanceof ApiError) recoveryDetails = error.recovery
+        actionConflict = error instanceof ApiError && error.status === 409
+        actionError = presentError(error, $messages)
+        if (error instanceof ApiError) recoveryDetails = recoveryDiagnostics(error)
       }
     } finally {
       if (request === actionRequest) {
@@ -1081,7 +1015,7 @@
           {#if actionError}
             <div class="action-error" role="alert">
               <p class="error">{actionError}</p>
-              {#if actionError.includes('409')}
+              {#if actionConflict}
                 <button class="btn" onclick={reloadSelected}>{$messages.tritaleleReloadCandidate}</button>
               {/if}
             </div>
