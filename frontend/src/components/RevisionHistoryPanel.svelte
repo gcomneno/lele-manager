@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { FormStatus } from 'giadaware-ui-components'
   import { Button, Panel } from 'giadaware-ui-components/studio'
   import {
@@ -72,7 +73,7 @@
       }
     } catch (e) {
       history = null
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }
@@ -93,7 +94,7 @@
       )
       diff = response.unified_diff
     } catch (e) {
-      diffError = e instanceof Error ? e.message : String(e)
+      diffError = presentError(e, $messages)
     } finally {
       diffLoading = false
     }
@@ -150,7 +151,7 @@
         await loadHistory()
       } else {
         rollbackTone = 'error'
-        rollbackMessage = e instanceof Error ? e.message : String(e)
+        rollbackMessage = presentError(e, $messages)
       }
     } finally {
       rollbackRunning = false

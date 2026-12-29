@@ -202,6 +202,11 @@ test.describe('duplicate review', () => {
 
       await expect(page.getByRole('heading', { name: 'Similarity model unavailable' })).toBeVisible({ timeout: 15_000 })
       await expect(page.getByText('Check exact duplicates only', { exact: false })).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveText('The similarity model is unavailable. Update it from System or continue without similarity.')
+      await expect(page.locator('body')).not.toContainText('/train/topic')
+      await page.getByLabel('Language').selectOption('it')
+      await expect(page.getByRole('heading', { name: 'Modello di somiglianza non disponibile' })).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveText('Il modello di somiglianza non è disponibile. Aggiornalo da Sistema o continua senza somiglianze.')
     } finally {
       await writeFile(modelPath, model)
     }

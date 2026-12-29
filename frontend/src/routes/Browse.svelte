@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { onMount } from 'svelte'
   import {
     api,
@@ -124,7 +125,7 @@
         },
       )
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       contextPackCreating = false
     }
@@ -191,7 +192,7 @@
         { count: lessons.length },
       )
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       exporting = false
     }
@@ -210,7 +211,7 @@
     } catch (e) {
       replaceResults([])
       status = ''
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }
@@ -231,7 +232,7 @@
     } catch (e) {
       replaceResults([])
       status = ''
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }

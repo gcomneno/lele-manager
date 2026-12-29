@@ -948,13 +948,8 @@ export class ApiError extends Error {
   readonly recovery: Record<string, unknown> | null;
 
   constructor(status: number, detail: unknown) {
-    const message =
-      typeof detail === "string"
-        ? detail
-        : detail != null
-          ? JSON.stringify(detail)
-          : `HTTP ${status}`;
-    super(message);
+    // Technical response fields stay structured; never serialize them into an error message.
+    super('Request failed');
     this.name = "ApiError";
     this.status = status;
     this.detail = detail;

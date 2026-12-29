@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError, presentDoctorError } from '../lib/userErrors'
   import {
     api,
     type HealthResponse,
@@ -98,7 +99,7 @@
       )
     } catch (e) {
       health = null
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
       pushLog(
         formatMessage(
           $messages.opsHealthError,
@@ -124,7 +125,7 @@
       )
       await refreshHealth()
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
       pushLog(
         formatMessage(
           $messages.opsImportError,
@@ -157,7 +158,7 @@
       trainResult = res.train_result ?? null
       await refreshHealth()
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
       pushLog(
         formatMessage(
           $messages.opsRefreshError,
@@ -187,7 +188,7 @@
       )
       await refreshHealth()
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
       pushLog(
         formatMessage(
           $messages.opsTrainError,
@@ -226,7 +227,7 @@
             ),
       )
     } catch (e) {
-      doctorError = e instanceof Error ? e.message : String(e)
+      doctorError = presentDoctorError(e, $messages)
       pushLog(
         formatMessage(
           $messages.opsDoctorError,
@@ -265,7 +266,7 @@
       ensureDangerDestination()
     } catch (e) {
       if (version === dangerRequestVersion) {
-        dangerMessage = e instanceof Error ? e.message : $messages.opsDangerFailed
+        dangerMessage = presentError(e, $messages)
         dangerError = true
       }
     }
@@ -318,7 +319,7 @@
     } catch (e) {
       if (version === dangerRequestVersion) {
         dangerPreview = null
-        dangerMessage = e instanceof Error ? e.message : $messages.opsDangerFailed
+        dangerMessage = presentError(e, $messages)
         dangerError = true
       }
     } finally {
@@ -353,7 +354,7 @@
       await loadDangerVaults()
       await refreshHealth()
     } catch (e) {
-      dangerMessage = e instanceof Error ? e.message : $messages.opsDangerFailed
+      dangerMessage = presentError(e, $messages)
       dangerError = true
     } finally {
       dangerBusy = false
@@ -411,7 +412,7 @@
       </p>
     {/if}
     {#if error}
-      <p class="error">{error}</p>
+      <p class="error" role="alert">{error}</p>
     {/if}
   </section>
 
@@ -432,7 +433,7 @@
         </div>
 
         {#if doctorError}
-          <p class="error">{doctorError}</p>
+          <p class="error" role="alert">{doctorError}</p>
         {/if}
       </div>
 

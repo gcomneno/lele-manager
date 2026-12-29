@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { onMount } from 'svelte'
   import { FormStatus } from 'giadaware-ui-components'
   import { Button } from 'giadaware-ui-components/studio'
@@ -44,7 +45,7 @@
       const result = await api.factualVerification(lessonId)
       assessments = result.assessments
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }
@@ -61,7 +62,7 @@
       assessments = result.assessments
       approved = false
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       verifying = false
     }

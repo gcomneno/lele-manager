@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import {
     api,
     type ContextPack,
@@ -64,7 +65,7 @@
         renameName = ''
       }
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }
@@ -78,7 +79,7 @@
       detail = await api.getContextPack(pack.id)
       renameName = detail.name
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     }
   }
 
@@ -105,7 +106,7 @@
       await refreshDetail()
       notice = $messages.contextPackRenamed
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       mutating = false
     }
@@ -130,7 +131,7 @@
         { count: selectedLessonIds.length },
       )
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       mutating = false
     }
@@ -152,7 +153,7 @@
       await refreshDetail()
       notice = $messages.contextPackMemberRemoved
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       mutating = false
     }
@@ -174,7 +175,7 @@
       await navigator.clipboard.writeText(markdown as string)
       notice = $messages.contextPackCopied
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       mutating = false
     }
@@ -206,7 +207,7 @@
 
       notice = $messages.contextPackExported
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       mutating = false
     }
@@ -235,7 +236,7 @@
       await loadPacks()
       notice = $messages.contextPackDeleted
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       mutating = false
     }

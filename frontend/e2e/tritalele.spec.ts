@@ -145,6 +145,16 @@ test.describe.serial("TritaLeLe GUI", () => {
     await page.getByLabel("Tags", { exact: true }).fill("e2e, tritalele");
     await page.getByLabel("Title", { exact: true }).fill("TritaLeLe approval");
     await page.getByLabel("Revision reason (optional)").fill("editorial pass");
+    const candidateRoute = "**/api/v1/tritalele/candidates/**";
+    await page.route(candidateRoute, route => route.request().method() === "PATCH"
+      ? route.fulfill({ status: 409, json: { detail: { code: "stale_candidate_revision", message: "SYNTHETIC_INTERNAL_CONFLICT" } } })
+      : route.fallback());
+    await page.getByRole("button", { name: "Save revision" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "The candidate changed or is no longer in the required review state. Reload it before continuing." })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reload candidate" })).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("SYNTHETIC_INTERNAL_CONFLICT");
+    await expect(page.getByLabel("Proposed text")).toHaveValue("Testo rivisto in Markdown con **contenuto canonico** e provenienza intatta.");
+    await page.unroute(candidateRoute);
     await page.getByRole("button", { name: "Save revision" }).click();
     await expect(page.getByText(/Revision 1 saved/)).toBeVisible();
     await expect(page.getByTestId("approval-destination")).toContainText(
@@ -253,7 +263,7 @@ test.describe.serial("TritaLeLe GUI", () => {
     );
     await page.getByRole("button", { name: "Create preview" }).click();
     await expect(
-      page.getByText(/Conflict \(409 · ingestion_conflict\)/),
+      page.getByRole("alert").filter({ hasText: "The candidate conflicts with existing collection data. Review the collection before retrying." }),
     ).toBeVisible();
     await page.unroute(previewUrl);
 
@@ -267,7 +277,7 @@ test.describe.serial("TritaLeLe GUI", () => {
       }),
     );
     await page.getByRole("button", { name: "Create preview" }).click();
-    await expect(page.getByText(/Invalid data \(422\)/)).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Some values are invalid. Check the required fields and allowed values, then try again." })).toBeVisible();
     await page.unroute(previewUrl);
 
     await page.route(previewUrl, (route) =>
@@ -285,7 +295,7 @@ test.describe.serial("TritaLeLe GUI", () => {
     await page.getByRole("button", { name: "Create preview" }).click();
     await expect(
       page.getByText(
-        /Operational error \(503 · candidate_storage_unavailable\)/,
+        "The collection storage is unavailable. Check Diagnostics and the current collection before retrying.",
       ),
     ).toBeVisible();
     await page.unroute(previewUrl);
@@ -333,6 +343,7 @@ test.describe.serial("TritaLeLe GUI", () => {
                 canonical_lesson_persisted: true,
                 candidate_approval_persisted: true,
                 projection_refreshed: false,
+                unknown_secret: "SYNTHETIC_SECRET_MUST_NOT_LEAK",
               },
             },
           }),
@@ -346,8 +357,13 @@ test.describe.serial("TritaLeLe GUI", () => {
       .click();
     await page.getByRole("button", { name: "Approve to vault" }).click();
     await page.getByRole("button", { name: "Confirm approval" }).click();
-    await expect(page.getByText(/partial_refresh/).first()).toBeVisible();
-    await expect(page.getByText("Recovery details")).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Approval persisted, but projection refresh failed. Check the separate read-backs before approving again." })).toBeVisible();
+    const recoveryDetails = page.locator("details.recovery").first();
+    await expect(recoveryDetails).not.toHaveAttribute("open", "");
+    await recoveryDetails.getByText("Recovery details").click();
+    await expect(recoveryDetails.locator("pre")).toContainText('"canonical_lesson_persisted": true');
+    await expect(recoveryDetails.locator("pre")).not.toContainText("SYNTHETIC_SECRET_MUST_NOT_LEAK");
+    await expect(page.locator("body")).not.toContainText("partial_refresh");
     await expect(page.getByLabel("Approval read-back")).toBeVisible();
   });
 

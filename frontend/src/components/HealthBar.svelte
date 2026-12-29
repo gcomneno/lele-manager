@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { onMount } from 'svelte'
   import { api, type HealthResponse } from '../lib/api'
   import { messages } from '../lib/i18n'
@@ -12,7 +13,7 @@
       health = await api.health()
     } catch (e) {
       health = null
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     }
   }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { FormStatus } from 'giadaware-ui-components'
   import {
     Button,
@@ -59,7 +60,7 @@
       if (showLoading) {
         lesson = null
       }
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       if (showLoading) {
         loading = false
@@ -180,9 +181,7 @@
       similarMeta = resp.meta ?? null
     } catch (e) {
       similar = []
-      similarError = e instanceof Error
-        ? e.message
-        : String(e)
+      similarError = presentError(e, $messages)
     } finally {
       similarLoading = false
     }

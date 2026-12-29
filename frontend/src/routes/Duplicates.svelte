@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError, presentDuplicateProblem, isSimilarityModelUnavailable } from '../lib/userErrors'
   import { tick } from 'svelte'
   import { FormStatus } from 'giadaware-ui-components'
   import {
@@ -33,6 +34,7 @@
   let appliedQuery = $state<AppliedDuplicateQuery | null>(null)
   let loading = $state(false)
   let error = $state('')
+  let modelError = $state(false)
   let notice = $state('')
   let staleReview = $state(false)
   let selectedPair = $state<DuplicatePair | null>(null)
@@ -103,10 +105,6 @@
     return labels[reason] ?? $messages.duplicatesReasonDefault
   }
 
-  function isModelError(message: string): boolean {
-    return /model|modello/i.test(message)
-  }
-
   function displayPath(pair: DuplicatePair, side: 'left' | 'right'): string {
     const direct = side === 'left' ? pair.left_path : pair.right_path
     const snapshot = side === 'left' ? pair.left_lesson : pair.right_lesson
@@ -147,6 +145,7 @@
     report = null
     appliedQuery = null
     error = ''
+    modelError = false
     notice = ''
     staleReview = false
 
@@ -171,7 +170,8 @@
       report = response
       appliedQuery = { minScore: parsedMinScore, exactOnly: requestedExactOnly, limit: parsedLimit }
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      modelError = isSimilarityModelUnavailable(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }
@@ -181,6 +181,7 @@
     if (!appliedQuery) return
     loading = true
     error = ''
+    modelError = false
     staleReview = false
     try {
       report = await api.duplicates({
@@ -189,7 +190,8 @@
         limit: appliedQuery.limit,
       })
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      modelError = isSimilarityModelUnavailable(e)
+      error = presentError(e, $messages)
     } finally {
       loading = false
     }
@@ -299,7 +301,7 @@
         notice = $messages.duplicatesStale
         await rerunApplied()
       } else {
-        notice = e instanceof Error ? e.message : String(e)
+        notice = presentError(e, $messages)
       }
     } finally {
       submitting = false
@@ -353,7 +355,7 @@
         notice = $messages.duplicatesStale
         await rerunApplied()
       } else {
-        notice = e instanceof Error ? e.message : String(e)
+        notice = presentError(e, $messages)
       }
     } finally {
       submitting = false
@@ -449,19 +451,19 @@
     />
   {:else if error}
     <Panel
-      title={isModelError(error)
+      title={modelError
         ? $messages.duplicatesModelUnavailable
         : $messages.duplicatesReviewFailed}
       headingLevel={3}
       class="error-state"
     >
       <FormStatus
-        message={error}
+        message={modelError ? $messages.userErrorModelUnavailable : error}
         tone="error"
         style="--giu-form-status-padding: var(--space-2) var(--space-3)"
       />
 
-      {#if isModelError(error)}
+      {#if modelError}
         <p class="meta">
           {$messages.duplicatesModelHelp}
         </p>
@@ -554,7 +556,7 @@
                 <button type="button" onclick={() => openResolution(pair, 'merge')}>{$messages.duplicatesMerge}</button>
               </div>
             {:else}
-              <FormStatus message={pair.resolution_problem || $messages.duplicatesUnsafeIdentity} tone="warning" style="--giu-form-status-padding: var(--space-2) var(--space-3)" />
+              <FormStatus message={presentDuplicateProblem(pair.resolution_problem, $messages)} tone="warning" style="--giu-form-status-padding: var(--space-2) var(--space-3)" />
             {/if}
           </article>
         {/each}

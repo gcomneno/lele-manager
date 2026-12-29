@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import {
     ApiError,
     api,
@@ -90,7 +91,7 @@
       }
     }
 
-    return err instanceof Error ? err.message : String(err)
+    return presentError(err, $messages)
   }
 
   async function runReview() {

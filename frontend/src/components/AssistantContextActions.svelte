@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { presentError } from '../lib/userErrors'
   import { FormStatus } from 'giadaware-ui-components'
   import { Button } from 'giadaware-ui-components/studio'
   import {
@@ -51,7 +52,7 @@
         { count: result.n_lessons },
       )
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       busy = false
     }
@@ -70,7 +71,7 @@
         { count: result.n_lessons },
       )
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e)
+      error = presentError(e, $messages)
     } finally {
       busy = false
     }
