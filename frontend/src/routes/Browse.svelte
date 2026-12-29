@@ -388,7 +388,7 @@
       </div>
       <FormActions
         class="browse-actions"
-        style="--giu-form-actions-gap: var(--space-2); margin-top: var(--space-3)"
+        style="--giu-form-actions-gap: var(--space-3); margin-top: var(--space-4)"
       >
         <Button
           type="submit"
@@ -699,13 +699,15 @@
 
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    align-items: start;
+    gap: var(--space-4);
   }
 
   label {
     display: grid;
-    gap: 4px;
+    align-content: start;
+    gap: var(--space-2);
     font-size: 0.85rem;
     color: var(--muted);
   }

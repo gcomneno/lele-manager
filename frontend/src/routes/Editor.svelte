@@ -35,6 +35,14 @@
   let advancedMetadata: HTMLDetailsElement | undefined = $state()
   let topicInput: HTMLInputElement | undefined = $state()
   let bodyInput: HTMLTextAreaElement | undefined = $state()
+  let titleInput: HTMLInputElement | undefined = $state()
+  let editorFields: HTMLDivElement | undefined = $state()
+  let editorScrolled = $state(false)
+
+  function returnToEditorTop() {
+    editorFields?.scrollTo({ top: 0, behavior: 'auto' })
+    titleInput?.focus()
+  }
 
   // New lessons start without a topic: topic is required, but never inferred.
   let topic = $state('')
@@ -523,7 +531,7 @@
     class="editor-pane"
   >
     <div class="editor-workspace">
-      <div class="editor-fields">
+      <div class="editor-fields" bind:this={editorFields} onscroll={(event) => { editorScrolled = event.currentTarget.scrollTop > 80 }}>
     {#if loadError}
       <FormStatus
         message={loadError}
@@ -551,6 +559,7 @@
     <label class="wide">
       <FieldLabel label={$messages.fieldTitle} />
       <input
+        bind:this={titleInput}
         bind:value={title}
         oninput={invalidateSimilarity}
       />
@@ -608,7 +617,8 @@
         </datalist>
       </div>
 
-      <label>
+    </div>
+    <label class="tag-field">
         <FieldLabel label={$messages.fieldTags} />
         <div class="tag-input">
           {#each tags as tag, index}
@@ -627,8 +637,7 @@
             <option value={option.value}>{option.value} ({option.count})</option>
           {/each}
         </datalist>
-      </label>
-    </div>
+    </label>
 
     <details bind:this={advancedMetadata} class="advanced-options" data-testid="editor-advanced-metadata">
       <summary>{$messages.editorAdvancedMetadata}</summary>
@@ -692,7 +701,8 @@
           </span>
         </div>
 
-        <div class="metadata-field wide">
+      </div>
+      <div class="metadata-field supersession-field">
           <label for="editor-superseded-by"><FieldLabel label={$messages.editorSupersededBy} /></label>
           <input
             id="editor-superseded-by"
@@ -704,7 +714,6 @@
           <span id="editor-superseded-by-help" class="field-help">
             {$messages.editorSupersededByHelp}
           </span>
-        </div>
       </div>
     </details>
 
@@ -843,6 +852,13 @@
           >{$messages.deleteLessonDelete}</button>
         {/if}
       </div>
+      {#if editorScrolled}
+        <div class="editor-top-action">
+          <Button variant="secondary" size="compact" onclick={returnToEditorTop}>
+            {$messages.editorReturnToTop}
+          </Button>
+        </div>
+      {/if}
     </div>
     </div>
   </Panel>
@@ -879,7 +895,7 @@
   .editor-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: var(--space-4);
     align-items: start;
   }
 
@@ -897,6 +913,9 @@
     scrollbar-gutter: stable;
     padding: var(--space-2);
     scroll-padding-block: var(--space-2);
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
   }
 
   .editor-save-bar {
@@ -911,8 +930,9 @@
     box-shadow: var(--elevation-1);
   }
 
-  .editor-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-  .disclosure-content { margin-top: var(--space-2); }
+  .editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+  .editor-top-action { display: flex; justify-content: flex-end; }
+  .supersession-field { margin-top: var(--space-4); }
   .editor-layout :global(input), .editor-layout :global(select),
   .editor-layout :global(textarea), summary { scroll-margin-block: 8rem; }
   label, .tag-input, .relationship-input { min-width: 0; }
@@ -931,15 +951,16 @@
     display: grid;
     grid-template-columns: repeat(
       auto-fit,
-      minmax(min(100%, 140px), 1fr)
+      minmax(min(100%, 220px), 1fr)
     );
-    gap: 10px;
-    margin-bottom: 12px;
+    align-items: start;
+    gap: var(--space-4);
   }
 
   label, .metadata-field {
     display: grid;
-    gap: 4px;
+    align-content: start;
+    gap: var(--space-2);
     color: var(--muted);
     font-size: 0.85rem;
   }
@@ -953,9 +974,10 @@
   textarea {
     box-sizing: border-box;
     width: 100%;
-    padding: 8px 10px;
+    min-height: var(--control-height);
+    padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-text-muted);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     color: var(--text);
     background: white;
   }
@@ -964,26 +986,23 @@
   .field-help { font-size: 0.75rem; color: var(--muted); }
   .delete-action { border: 1px solid #a22; border-radius: var(--radius-sm); background: var(--color-surface); color: #8b1717; font-weight: 700; padding: 6px 10px; }
   .delete-action:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .tag-input { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .tag-input input { flex: 1 1 120px; width: auto; }
+  .tag-input { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+  .tag-input input { flex: 1 1 13rem; width: auto; }
 
   .relationship-editor {
     display: grid;
-    gap: 10px;
-    padding: 10px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    gap: var(--space-3);
   }
 
   .relationship-editor-row {
     display: grid;
-    gap: 4px;
+    gap: var(--space-2);
   }
 
   .relationship-input {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: var(--space-2);
     align-items: center;
   }
 
@@ -991,33 +1010,36 @@
     flex: 1 1 240px;
     width: auto;
   }
-  .tag-chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; background: #f0ebe3; padding: 3px 7px; color: var(--text); }
+  .tag-chip { display: inline-flex; align-items: center; gap: var(--space-1); border-radius: var(--radius-pill); background: var(--color-surface-subtle); padding: var(--space-1) var(--space-2); color: var(--text); }
   .tag-chip button, .add-tag, .topic-suggestion button { border: 0; border-radius: 6px; background: var(--color-brand-700); color: white; cursor: pointer; padding: 3px 7px; }
-  .tag-chip button { padding: 0 4px; }
+  .tag-chip button { min-width: var(--space-6); min-height: var(--space-6); flex-shrink: 0; padding: 0 var(--space-1); }
+  .add-tag { min-height: var(--control-height); padding: var(--space-2) var(--space-3); }
   .topic-suggestion { padding: 10px; border: 1px solid var(--border); border-radius: 8px; background: #fffdf9; }
 
-  .body-label {
-    margin-block: 8px 12px;
-  }
-
   .advanced-options {
-    margin-top: 12px;
+    min-width: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface-raised);
   }
 
   summary {
     cursor: pointer;
-    color: var(--muted);
-    font-size: 0.85rem;
+    color: var(--text);
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-semibold);
+  }
+  .advanced-options[open] > summary {
+    margin-bottom: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--color-divider);
   }
 
   .suggest-controls {
-    display: flex;
-    gap: 12px;
-    margin-top: 8px;
-  }
-
-  .suggest-controls label {
-    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: var(--space-4);
   }
 
   @media (max-width: 900px) {
@@ -1025,8 +1047,5 @@
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .suggest-controls {
-      flex-wrap: wrap;
-    }
   }
 </style>

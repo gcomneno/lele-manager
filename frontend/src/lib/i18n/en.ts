@@ -207,6 +207,8 @@ export const en = {
   makerOpenSource: "Open-source software",
 
   commonLoading: "Loading…",
+  returnToTop: "Back to top",
+  editorReturnToTop: "Back to editor top",
 
   fieldQuery: "Query",
   fieldTopic: "Topic",
