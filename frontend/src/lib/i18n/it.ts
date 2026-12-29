@@ -2,6 +2,8 @@ import type { Messages } from "./en";
 
 export const it = {
   // Safe, actionable messages for ordinary GUI error feedback.
+  userErrorServiceUnavailable: "Un servizio necessario non è disponibile. Controlla lo stato attuale e la Diagnostica prima di riprovare.",
+  userErrorModelUnavailable: "Il modello di somiglianza non è disponibile. Aggiornalo da Sistema o continua senza somiglianze.",
   userErrorUnconfirmed: "Non è stato possibile confermare l’operazione. Controlla lo stato attuale e la Diagnostica prima di riprovare.",
   userErrorInvalidInput: "Alcuni valori non sono validi. Controlla i campi obbligatori e i valori consentiti, poi riprova.",
   userErrorAccessDenied: "Accesso negato. Controlla i permessi prima di riprovare.",

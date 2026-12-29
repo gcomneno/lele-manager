@@ -11,16 +11,16 @@
 
   let about = $state<Awaited<ReturnType<typeof api.about>> | null>(null)
   let loading = $state(true)
-  let error = $state('')
+  let error = $state<{ value: unknown } | null>(null)
 
   async function load() {
     loading = true
-    error = ''
+    error = null
     try {
       about = await api.about()
     } catch (err) {
       about = null
-      error = presentError(err, $messages)
+      error = { value: err }
     } finally {
       loading = false
     }
@@ -34,7 +34,7 @@
     <p class="meta">{$messages.aboutLoading}</p>
   {:else if error}
     <FormStatus
-      message={formatMessage($messages.aboutError, { error })}
+      message={formatMessage($messages.aboutError, { error: presentError(error.value, $messages) })}
       tone="error"
     />
   {:else if about}

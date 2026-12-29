@@ -1,5 +1,7 @@
 export const en = {
   // Safe, actionable messages for ordinary GUI error feedback.
+  userErrorServiceUnavailable: "A required service is unavailable. Check the current state and Diagnostics before retrying.",
+  userErrorModelUnavailable: "The similarity model is unavailable. Update it from System or continue without similarity.",
   userErrorUnconfirmed: "The operation could not be confirmed. Check the current state and Diagnostics before retrying.",
   userErrorInvalidInput: "Some values are invalid. Check the required fields and allowed values, then try again.",
   userErrorAccessDenied: "Access was denied. Check your permissions before retrying.",

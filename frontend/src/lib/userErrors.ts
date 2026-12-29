@@ -8,10 +8,19 @@ export class UserInputError extends Error {
   }
 }
 
+/** Structured model status or the exact legacy server contract, never displayed text. */
+export function isSimilarityModelUnavailable(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 503 && (
+    error.code === 'model_unavailable'
+    || error.detail === 'Modello di topic non disponibile. Allena prima il modello con /train/topic.'
+  )
+}
+
 /** Map domain codes, never arbitrary backend messages or framework payloads. */
-export function presentError(error: unknown, messages: Messages, fallback = messages.userErrorUnconfirmed): string {
+export function presentError(error: unknown, messages: Messages, fallback?: string): string {
   if (error instanceof UserInputError) return messages[error.key]
-  if (!(error instanceof ApiError)) return fallback
+  if (!(error instanceof ApiError)) return fallback ?? messages.userErrorUnconfirmed
+  if (isSimilarityModelUnavailable(error)) return messages.userErrorModelUnavailable
 
   switch (error.code) {
     case 'lesson_revision_stale': return messages.editorRevisionStale
@@ -109,7 +118,8 @@ export function presentError(error: unknown, messages: Messages, fallback = mess
   if (error.status === 401 || error.status === 403) return messages.userErrorAccessDenied
   if (error.status === 404) return messages.userErrorNotFound
   if (error.status === 409) return messages.userErrorConflict
-  return fallback
+  if (error.status === 503) return fallback ?? messages.userErrorServiceUnavailable
+  return fallback ?? messages.userErrorUnconfirmed
 }
 
 /** Vault Doctor's legacy operational exception has no stable domain code. */
