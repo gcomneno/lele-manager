@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { Button } from 'giadaware-ui-components/studio'
   import { api } from '../lib/api'
   import { navigate, type Route } from '../lib/router'
   import {
@@ -78,6 +79,15 @@
   ]
 
   let workspaceName = $state<string | null>(null)
+  let mainContent: HTMLDivElement | undefined = $state()
+  let mainElement: HTMLElement | undefined = $state()
+  let globalHeader: HTMLElement | undefined = $state()
+  let showReturnToTop = $state(false)
+
+  function returnToPageTop() {
+    mainElement?.focus({ preventScroll: true })
+    mainElement?.scrollIntoView({ block: "start", behavior: "auto" })
+  }
   let sidebarWidth = $state(loadSidebarWidth())
   let resizingSidebar = $state(false)
   let stopSidebarResize = () => {}
@@ -92,6 +102,16 @@
     const onBreakpointChange = () => stopSidebarResize()
     desktop.addEventListener('change', onBreakpointChange)
 
+    const measurePage = () => {
+      const available = window.innerHeight - (desktop.matches ? (globalHeader?.offsetHeight ?? 0) : 0)
+      showReturnToTop = (mainContent?.offsetHeight ?? 0) > available + 32
+    }
+    const pageObserver = new ResizeObserver(measurePage)
+    if (mainContent) pageObserver.observe(mainContent)
+    if (globalHeader) pageObserver.observe(globalHeader)
+    window.addEventListener('resize', measurePage)
+    measurePage()
+
     void api.vaultStatus().then((vault) => {
       if (!active) return
 
@@ -104,6 +124,8 @@
       active = false
       stopSidebarResize()
       desktop.removeEventListener('change', onBreakpointChange)
+      pageObserver.disconnect()
+      window.removeEventListener('resize', measurePage)
     }
   })
 
@@ -298,7 +320,7 @@
 </script>
 
 <div class:sidebar-hidden={!sidebarVisible} class:resizing-sidebar={resizingSidebar} class="shell" style:--sidebar-width={`${sidebarWidth}px`}>
-  <header class="global-header">
+  <header class="global-header" bind:this={globalHeader}>
     <button
       class="sidebar-toggle"
       type="button"
@@ -439,10 +461,17 @@
     onkeydown={resizeSidebarWithKeyboard}
   ></div>
 
-  <main class="main">
-    <div class="content">
+  <main class="main" bind:this={mainElement} tabindex="-1">
+    <div class="content" bind:this={mainContent}>
       {@render children()}
     </div>
+    {#if showReturnToTop}
+      <div class="page-return">
+        <Button variant="secondary" size="compact" onclick={returnToPageTop}>
+          {$messages.returnToTop}
+        </Button>
+      </div>
+    {/if}
 
     <div
       class="lele-cameo"
@@ -710,6 +739,15 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
+    scroll-margin-top: calc(var(--control-height) + var(--space-8));
+  }
+
+  .main:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+
+  .page-return {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 var(--space-5) var(--space-5);
   }
 
   .global-header {
@@ -814,6 +852,7 @@
 
   @media (max-width: 800px) {
     .sidebar-resize-handle { display: none; }
+    .main { scroll-margin-top: 0; }
 
     .shell {
       grid-template-columns: minmax(0, 1fr);

@@ -138,8 +138,14 @@ def test_detail_editor_and_duplicate_controls_use_giada_ui() -> None:
     assert "from 'giadaware-ui-components'" in editor
     assert "from 'giadaware-ui-components/studio'" in editor
     assert "<Panel" in editor
-    # Save plus the explicit similarity-check action are both Giada UI buttons.
-    assert editor.count("<Button") == 2
+    # Save, explicit similarity-check and return-to-top are Giada UI buttons.
+    assert editor.count("<Button") == 3
+    assert "onclick={checkSimilarity}" in editor
+    assert "onclick={saveWithValidationFocus}" in editor
+    assert "onclick={returnToEditorTop}" in editor
+    shell = (FRONTEND / "src" / "components" / "Shell.svelte").read_text(encoding="utf-8")
+    assert "from 'giadaware-ui-components/studio'" in shell
+    assert "onclick={returnToPageTop}" in shell
     # Typed relationships plus review interval are maintained metadata fields.
     assert editor.count("<FieldLabel") == 14
     assert "<FormStatus" in editor
