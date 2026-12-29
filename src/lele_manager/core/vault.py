@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
 from lele_manager.core.canonical_mutation import canonical_mutation_boundary
+from lele_manager.core.editorial_code import normalize_editorial_code
 from lele_manager.core.vault_filesystem import owned_destination, owned_markdown_paths, owned_tree_files
 from lele_manager.core.freshness import (
     normalize_review_interval_days,
@@ -158,6 +159,7 @@ def build_frontmatter(
     relationships: object = None,
     reviewed_at: object = None,
     review_interval_days: object = None,
+    editorial_code: str | None = None,
 ) -> Dict[str, object]:
     frontmatter: Dict[str, object] = {
         "id": lesson_id,
@@ -169,6 +171,8 @@ def build_frontmatter(
     }
     if title:
         frontmatter["title"] = title
+    if editorial_code is not None:
+        frontmatter["editorial_code"] = normalize_editorial_code(editorial_code)
     if provenance is not None:
         frontmatter["provenance"] = provenance
 
@@ -217,6 +221,7 @@ def render_lesson_markdown(
     relationships: object = None,
     reviewed_at: object = None,
     review_interval_days: object = None,
+    editorial_code: str | None = None,
 ) -> str:
     """Render canonical lesson bytes using the established vault conventions."""
     frontmatter = build_frontmatter(
@@ -233,6 +238,7 @@ def render_lesson_markdown(
         relationships=relationships,
         reviewed_at=reviewed_at,
         review_interval_days=review_interval_days,
+        editorial_code=editorial_code,
     )
     _ = compute_frontmatter_hash(frontmatter)
     return render_markdown_with_frontmatter(frontmatter, body.strip())
@@ -256,6 +262,7 @@ def write_lesson_markdown(
     relationships: object = None,
     reviewed_at: object = None,
     review_interval_days: object = None,
+    editorial_code: str | None = None,
 ) -> Path:
     """Write or overwrite a lesson markdown file in the vault."""
     with canonical_mutation_boundary():
@@ -288,6 +295,7 @@ def write_lesson_markdown(
             relationships=relationships,
             reviewed_at=reviewed_at,
             review_interval_days=review_interval_days,
+            editorial_code=editorial_code,
         )
         md_path.parent.mkdir(parents=True, exist_ok=True)
         owned_destination(vault_dir, rel)
