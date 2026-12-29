@@ -172,6 +172,8 @@ export const it = {
   makerOpenSource: "Software open source",
 
   commonLoading: "Caricamento…",
+  returnToTop: "Torna in alto",
+  editorReturnToTop: "Torna all’inizio dell’editor",
 
   fieldQuery: "Ricerca",
   fieldTopic: "Topic",
