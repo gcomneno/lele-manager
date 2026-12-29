@@ -180,6 +180,7 @@ export const it = {
   fieldDate: "Data",
   fieldTags: "Tag",
   fieldTitle: "Titolo",
+  fieldEditorialCode: "Codice editoriale",
 
   routeBrowseTitle: "Esplora",
   browseImportanceMin: "Importanza ≥",

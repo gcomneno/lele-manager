@@ -103,6 +103,7 @@ from lele_manager.application.lesson_writing import (
 )
 from lele_manager.core.lesson_revision_history import (
     LessonRevision,
+    LessonRevisionHistoryError,
     LessonRevisionHistoryStore,
     canonical_fingerprint,
 )
@@ -181,6 +182,7 @@ from lele_manager.core.vault import (
     write_lesson_markdown,
 )
 from lele_manager.core.vault_filesystem import owned_destination, owned_markdown_paths
+from lele_manager.core.editorial_ledger import EditorialLedger, EditorialLedgerError, validate_live_issuances
 from lele_manager.core.vault_registry import (
     ActiveVaultContext,
     VaultConflictError,
@@ -392,6 +394,8 @@ class LessonCreate(LessonBase):
 
 class Lesson(LessonBase):
     id: str
+    editorial_code: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    editorial_issuance: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class HybridSearchReasonResponse(BaseModel):
@@ -1446,6 +1450,8 @@ def load_lessons_df(context: ActiveVaultContext | None = None) -> pd.DataFrame:
         "tags",
         "date",
         "title",
+        "editorial_code",
+        "editorial_issuance",
         "created_at",
         "reviewed_at",
         "review_interval_days",
@@ -1999,6 +2005,8 @@ def _row_to_search_result(row: Mapping[Any, Any]) -> LessonSearchResult:
         tags=tags_val,
         date=date_val,
         title=title_val,
+        editorial_code=_to_optional_str(row.get("editorial_code")),
+        editorial_issuance=_to_optional_str(row.get("editorial_issuance")),
         reviewed_at=reviewed_at_val,
         review_interval_days=review_interval_days_val,
         lifecycle=lifecycle_val,
@@ -3711,6 +3719,8 @@ def _context_pack_lesson_response(
         tags=snapshot.tags,
         date=snapshot.date,
         title=snapshot.title,
+        editorial_code=snapshot.editorial_code,
+        editorial_issuance=snapshot.editorial_issuance,
         reviewed_at=snapshot.reviewed_at,
         review_interval_days=snapshot.review_interval_days,
         lifecycle=snapshot.lifecycle,
@@ -4177,6 +4187,8 @@ def get_lesson(lesson_id: str) -> LessonDetail:
         tags=canonical_state.tags,
         date=canonical_state.date,
         title=canonical_state.title,
+        editorial_code=canonical_state.editorial_code,
+        editorial_issuance=canonical_state.editorial_issuance,
         reviewed_at=canonical_state.reviewed_at,
         review_interval_days=canonical_state.review_interval_days,
         lifecycle=canonical_state.lifecycle,
@@ -4298,6 +4310,8 @@ def _get_lesson_from_context(
         tags=tags_val,
         date=date_val,
         title=title_val,
+        editorial_code=_to_optional_str(row.get("editorial_code")),
+        editorial_issuance=_to_optional_str(row.get("editorial_issuance")),
         reviewed_at=reviewed_at_val,
         review_interval_days=review_interval_days_val,
         lifecycle=lifecycle_val,
@@ -5121,6 +5135,8 @@ def vault_import() -> VaultImportResponse:
     """Importa il vault Markdown nel dataset JSONL configurato."""
     try:
         return _sync_vault_import()
+    except EditorialLedgerError as exc:
+        raise HTTPException(status_code=503, detail={"code": "editorial_ledger_unavailable", "message": str(exc)}) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -5176,6 +5192,10 @@ def _create_lesson_in_vault(
                     ) or derive_id_from_path(path, vault_dir) == lesson_id:
                         raise CanonicalDestinationOccupiedError("lesson ID is occupied")
                 validate_new_canonical_destination(vault_dir, relative_path)
+                # A deleted lesson's immutable revision history is not the
+                # history of a newly authored lesson that happens to reuse its ID.
+                if LessonRevisionHistoryStore(context.revision_history_path).list(lesson_id):
+                    raise CanonicalDestinationOccupiedError("lesson ID has preserved revision history")
             except CanonicalDestinationOccupiedError:
                 if explicit_id:
                     raise
@@ -5191,6 +5211,24 @@ def _create_lesson_in_vault(
                 payload.superseded_by, lesson_id=lesson_id
             )
             _validate_supersession_target(vault_dir, lesson_id, superseded_by)
+            editorial_code = None
+            editorial_issuance = None
+            # This existing seam is never exposed by production configuration.
+            if context.vault_id != "test-override":
+                ledger = EditorialLedger(context.editorial_ledger_path, context.vault_id)
+                live_files = {
+                    path.relative_to(vault_dir).as_posix(): path.read_bytes()
+                    for path in owned_markdown_paths(vault_dir)
+                }
+                try:
+                    history = ledger.records()
+                except EditorialLedgerError:
+                    ledger.await_initialized()
+                    history = ledger.records()
+                validate_live_issuances(live_files, history)
+                ledger.ensure_initialized()
+                issuance = ledger.reserve_issuance(topic, lesson_id)
+                editorial_code, editorial_issuance = issuance.code, issuance.event_id
             rendered = render_lesson_markdown(
                 lesson_id=lesson_id,
                 body=payload.text,
@@ -5205,6 +5243,8 @@ def _create_lesson_in_vault(
                 relationships=relationships,
                 reviewed_at=payload.reviewed_at,
                 review_interval_days=payload.review_interval_days,
+                editorial_code=editorial_code,
+                editorial_issuance=editorial_issuance,
             ).encode("utf-8")
             revision = canonical_fingerprint(rendered)
             owned_destination(vault_dir, relative_path)
@@ -5234,7 +5274,12 @@ def create_vault_lesson(body: LessonVaultCreate) -> Lesson:
         ) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-    except (OSError, UnicodeError, SnapshotTargetError) as exc:
+    except EditorialLedgerError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={"code": "editorial_ledger_unavailable", "message": str(exc)},
+        ) from exc
+    except (OSError, UnicodeError, SnapshotTargetError, LessonRevisionHistoryError) as exc:
         raise HTTPException(
             status_code=503,
             detail={"code": "lesson_create_failed", "message": "Canonical creation failed."},

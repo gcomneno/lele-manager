@@ -7,7 +7,7 @@ an accidental cross-Vault payload.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from typing import Callable, Literal
 
 import pandas as pd
@@ -16,6 +16,9 @@ from lele_manager.cli.import_from_dir import parse_markdown_with_frontmatter
 from lele_manager.core.duplicate_decisions import material_fingerprint
 from lele_manager.core.json_compat import canonical_json
 from lele_manager.core.vault_registry import ActiveVaultContext
+from lele_manager.core.editorial_ledger import (
+    EditorialLedger, EditorialLedgerError, Issuance, merge_issuances, validate_live_issuances,
+)
 from lele_manager.core.vault_snapshot import (
     SnapshotPlanStaleError,
     SnapshotTargetError,
@@ -33,7 +36,7 @@ from lele_manager.core.deduplication import (
 from lele_manager.ml.features import LessonFeatureExtractor
 
 
-TRANSFER_SEMANTICS_VERSION = 2
+TRANSFER_SEMANTICS_VERSION = 3
 Operation = Literal["merge", "copy", "move"]
 Classification = Literal[
     "new", "identical", "already_present", "same_id", "path_conflict", "likely_duplicate",
@@ -126,6 +129,7 @@ def _lesson_record(lesson_id: str, relative_path: str, raw: bytes) -> dict[str, 
         "path": relative_path,
         "text": body,
         "title": frontmatter.get("title"),
+        "editorial_code": frontmatter.get("editorial_code"),
         "topic": frontmatter.get("topic"),
         "source": frontmatter.get("source"),
         "importance": frontmatter.get("importance"),
@@ -223,6 +227,42 @@ def _classify(source: _Lesson, destination: dict[str, _Lesson], destination_path
     return "new", ()
 
 
+
+def _editorial_history(context: ActiveVaultContext, lessons: dict[str, _Lesson]) -> tuple[tuple[Issuance, ...], dict[str, Issuance]]:
+    try:
+        ledger = EditorialLedger(context.editorial_ledger_path, context.vault_id)
+        history = ledger.records()
+        live = validate_live_issuances({lesson.relative_path: lesson.raw for lesson in lessons.values()}, history)
+        return history, live
+    except EditorialLedgerError as exc:
+        raise VaultTransferConflictError(str(exc)) from exc
+
+
+def _transfer_issuances(
+    source: ActiveVaultContext, destination: ActiveVaultContext,
+    source_state: dict[str, _Lesson], destination_state: dict[str, _Lesson],
+    items: tuple[TransferItemPreview, ...],
+) -> tuple[Issuance, ...]:
+    _, source_live = _editorial_history(source, source_state)
+    destination_history, destination_live = _editorial_history(destination, destination_state)
+    incoming: list[Issuance] = []
+    for item in items:
+        code = source_state[item.lesson_id].record.get("editorial_code")
+        if not isinstance(code, str):
+            continue
+        if item.resolution == "transfer":
+            if code in destination_live:
+                raise VaultTransferConflictError("editorial code is already attached to a live destination lesson")
+            incoming.append(source_live[code])
+        elif item.resolution == "keep_destination" and item.classification in ("identical", "already_present"):
+            if destination_live.get(code) != source_live[code]:
+                raise VaultTransferConflictError("destination editorial lineage does not match the source")
+    try:
+        merge_issuances(destination_history, incoming)
+    except EditorialLedgerError as exc:
+        raise VaultTransferConflictError(str(exc)) from exc
+    return tuple(incoming)
+
 def _preview_digest(
     operation: Operation, source: ActiveVaultContext, destination: ActiveVaultContext,
     source_state: dict[str, _Lesson], destination_state: dict[str, _Lesson], items: tuple[TransferItemPreview, ...],
@@ -232,6 +272,8 @@ def _preview_digest(
         "source_context": _context_value(source), "destination_context": _context_value(destination),
         "source_state": _state(source_state), "destination_state": _state(destination_state),
         "items": [item.__dict__ | {"duplicate_lesson_ids": list(item.duplicate_lesson_ids)} for item in items],
+        "source_issuances": [asdict(record) for record in _editorial_history(source, source_state)[0]],
+        "destination_issuances": [asdict(record) for record in _editorial_history(destination, destination_state)[0]],
     }
     return _sha((canonical_json(value) + "\n").encode("utf-8"))
 
@@ -276,6 +318,7 @@ def preview_transfer(
             classification, resolution, duplicate_ids,
         ))
     frozen = tuple(items)
+    _transfer_issuances(source, destination, source_state, destination_state, frozen)
     return TransferPreview(
         _preview_digest(operation, source, destination, source_state, destination_state, frozen), operation,
         source.vault_id, source.display_name, str(source.vault_dir), destination.vault_id,
@@ -358,6 +401,16 @@ def execute_transfer(
                 raise VaultTransferPlanStaleError(
                     "exact destination canonical lesson changed after preview"
                 ) from exc
+
+    incoming_issuances = _transfer_issuances(source, destination, source_state, destination_state, current.items)
+    if incoming_issuances:
+        try:
+            ledger = EditorialLedger(destination.editorial_ledger_path, destination.vault_id)
+            if not ledger.initialized():
+                ledger.initialize()
+            ledger.merge(incoming_issuances)
+        except EditorialLedgerError as exc:
+            raise VaultTransferConflictError(str(exc)) from exc
 
     results: list[TransferItemResult] = []
     destination_written: list[int] = []

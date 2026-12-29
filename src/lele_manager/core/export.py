@@ -40,6 +40,10 @@ def lesson_to_markdown_block(lesson: Mapping[str, Any], *, include_frontmatter: 
             frontmatter["date"] = lesson["date"]
         if lesson.get("title"):
             frontmatter["title"] = lesson["title"]
+        if lesson.get("editorial_code"):
+            frontmatter["editorial_code"] = lesson["editorial_code"]
+            if lesson.get("editorial_issuance"):
+                frontmatter["editorial_issuance"] = lesson["editorial_issuance"]
 
         lifecycle = str(lesson.get("lifecycle") or "active").strip() or "active"
         if lifecycle != "active":
@@ -53,7 +57,9 @@ def lesson_to_markdown_block(lesson: Mapping[str, Any], *, include_frontmatter: 
 
     title = lesson.get("title") or lesson_id
     body = _lesson_body(text)
-    return f"## {title}\n\n**id:** `{lesson_id}`\n\n{body}\n"
+    code = lesson.get("editorial_code")
+    label = f"\n**editorial code:** `{code}`" if code else ""
+    return f"## {title}\n\n**id:** `{lesson_id}`{label}\n\n{body}\n"
 
 
 def search_results_to_markdown(

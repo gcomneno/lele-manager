@@ -45,6 +45,9 @@
   <div class="top">
     <strong class="lesson-title">{lesson.title?.trim() || $messages.deleteLessonUntitled}</strong>
   </div>
+  {#if lesson.editorial_code}
+    <div class="meta" data-testid="lesson-editorial-code">{$messages.fieldEditorialCode}: <strong>{lesson.editorial_code}</strong></div>
+  {/if}
   <div class="meta lesson-id">{lesson.id}</div>
   <div class="top">
     <span class="meta">{lesson.topic ?? '—'}</span>

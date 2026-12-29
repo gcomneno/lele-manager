@@ -483,6 +483,9 @@
       {#if lesson.title}
         <h3>{lesson.title}</h3>
       {/if}
+      {#if lesson.editorial_code}
+        <p data-testid="detail-editorial-code">{$messages.fieldEditorialCode}: <strong>{lesson.editorial_code}</strong></p>
+      {/if}
 
       <article class="markdown-body">
         {@html renderMarkdown(lesson.text ?? '')}

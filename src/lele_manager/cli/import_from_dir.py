@@ -36,6 +36,7 @@ from lele_manager.core.lifecycle import (
     normalize_superseded_by,
     validate_supersession_chain,
 )
+from lele_manager.core.editorial_code import EditorialCodeValidationError, editorial_metadata
 from lele_manager.core.projection_store import ProjectionStoreError
 from lele_manager.core.relationships import (
     CanonicalRelationshipType,
@@ -64,6 +65,15 @@ class LeLeRecord:
     path: str
     frontmatter: Dict[str, object]
     frontmatter_hash: str
+    editorial_code: str | None = None
+    editorial_issuance: str | None = None
+
+    def to_dict(self) -> dict[str, object]:
+        result = asdict(self)
+        if self.editorial_code is None:
+            result.pop("editorial_code")
+            result.pop("editorial_issuance")
+        return result
 
 
 # ---------------------------------------------------------------------------
@@ -327,6 +337,15 @@ def analyze_import_from_dir(
         if "title" in frontmatter and isinstance(frontmatter["title"], str):
             title = frontmatter["title"].strip() or None
 
+        try:
+            editorial_code, editorial_issuance = editorial_metadata(frontmatter.get("editorial_code"), frontmatter.get("editorial_issuance"))
+        except EditorialCodeValidationError as exc:
+            plan.validation_problems.append(ValidationProblem(
+                code="invalid_editorial_code", message=str(exc), path=rel_path,
+                field="editorial_code", blocking=True,
+            ))
+            continue
+
         # maintained review metadata
         try:
             reviewed_at = normalize_reviewed_at(frontmatter.get("reviewed_at"))
@@ -417,6 +436,13 @@ def analyze_import_from_dir(
             for relation_type, targets in normalized_relationships.items()
         }
 
+        if editorial_code is not None and source_frontmatter_changed:
+            plan.validation_problems.append(ValidationProblem(
+                code="editorial_code_repair_requires_lineage", message="A code-bearing source cannot be repaired automatically.",
+                path=rel_path, field="editorial_code", blocking=True,
+            ))
+            continue
+
         frontmatter_hash = compute_frontmatter_hash(frontmatter)
         text = body.strip()
 
@@ -437,6 +463,8 @@ def analyze_import_from_dir(
             path=rel_path,
             frontmatter=frontmatter,
             frontmatter_hash=frontmatter_hash,
+            editorial_code=editorial_code,
+            editorial_issuance=editorial_issuance,
         )
 
         # Duplicati
@@ -545,14 +573,14 @@ def analyze_import_from_dir(
                 plan.pending_source_contents[source_write.path] = content
 
     plan.candidate_records = {
-        lesson_id: asdict(record) for lesson_id, record in records_by_id.items()
+        lesson_id: record.to_dict() for lesson_id, record in records_by_id.items()
     }
     plan.replace_all = bool(records_by_id) and not plan.blocking
     existing_by_id = {
         str(record["id"]): record for record in existing_records if "id" in record
     }
     for lesson_id, record in records_by_id.items():
-        candidate = asdict(record)
+        candidate = record.to_dict()
         existing = existing_by_id.get(lesson_id)
         if existing is None:
             kind = LessonChangeKind.CREATE
@@ -836,7 +864,7 @@ def main(argv: Optional[List[str]] = None) -> None:
 
     print(f"[info] Scrivo {len(records_by_id)} LeLe in formato JSONL -> {output_path}")
     projection_store(output_path).publish(
-        [asdict(record) for record in records_by_id.values()]
+        [record.to_dict() for record in records_by_id.values()]
     )
 
     print("[ok] Import completato.")

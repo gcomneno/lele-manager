@@ -17,6 +17,10 @@ from lele_manager.cli.import_from_dir import (
     parse_markdown_with_frontmatter,
 )
 from lele_manager.core.canonical_mutation import canonical_mutation_boundary
+from lele_manager.core.editorial_code import (
+    EditorialCodeValidationError,
+    editorial_metadata,
+)
 from lele_manager.core.canonical_provenance import (
     CanonicalProvenanceValidationError,
     normalize_canonical_provenance,
@@ -105,6 +109,8 @@ class CanonicalLessonSnapshot:
     lifecycle: LifecycleState
     superseded_by: str | None
     relationships: CanonicalRelationships
+    editorial_code: str | None = None
+    editorial_issuance: str | None = None
 
 
 @dataclass(frozen=True)
@@ -200,6 +206,7 @@ def read_canonical_lesson_snapshot(
         importance = None
 
     try:
+        editorial_code, editorial_issuance = editorial_metadata(frontmatter.get("editorial_code"), frontmatter.get("editorial_issuance"))
         reviewed_at = normalize_reviewed_at(frontmatter.get("reviewed_at"))
         review_interval_days = normalize_review_interval_days(
             frontmatter.get("review_interval_days")
@@ -214,6 +221,7 @@ def read_canonical_lesson_snapshot(
             lesson_id=lesson_id,
         )
     except (
+        EditorialCodeValidationError,
         FreshnessValidationError,
         LifecycleValidationError,
         RelationshipValidationError,
@@ -238,6 +246,8 @@ def read_canonical_lesson_snapshot(
         lifecycle=lifecycle,
         superseded_by=superseded_by,
         relationships=relationships,
+        editorial_code=editorial_code,
+        editorial_issuance=editorial_issuance,
     )
 
 
@@ -302,6 +312,8 @@ def write_canonical_lesson_source(
             relationships=relationship_state,
             reviewed_at=reviewed_at_state,
             review_interval_days=review_interval_state,
+            editorial_code=current_snapshot.editorial_code,
+            editorial_issuance=current_snapshot.editorial_issuance,
         )
     except (OSError, ValueError) as exc:
         raise CanonicalLessonWriteStorageError(
@@ -356,6 +368,9 @@ def write_revisioned_canonical_lesson_source(
             current_frontmatter, _ = parse_markdown_with_frontmatter(
                 current_markdown
             )
+            current_editorial_code, current_editorial_issuance = editorial_metadata(
+                current_frontmatter.get("editorial_code"), current_frontmatter.get("editorial_issuance")
+            )
             current_relationships = normalize_relationships(
                 current_frontmatter.get("relationships"),
                 lesson_id=lesson_id,
@@ -379,6 +394,7 @@ def write_revisioned_canonical_lesson_source(
                 current_frontmatter.get("review_interval_days")
             )
         except (
+            EditorialCodeValidationError,
             CanonicalProvenanceValidationError,
             FreshnessValidationError,
             RelationshipValidationError,
@@ -436,6 +452,8 @@ def write_revisioned_canonical_lesson_source(
             relationships=relationship_state,
             reviewed_at=reviewed_at_state,
             review_interval_days=review_interval_state,
+            editorial_code=current_editorial_code,
+            editorial_issuance=current_editorial_issuance,
         )
         if preserve_current_body:
             rendered_prefix, _ = _frontmatter_prefix_and_body_suffix(rendered)
@@ -499,6 +517,8 @@ def write_revisioned_canonical_lesson_source(
                     relationships=relationship_state,
                     reviewed_at=reviewed_at_state,
                     review_interval_days=review_interval_state,
+                    editorial_code=current_editorial_code,
+                    editorial_issuance=current_editorial_issuance,
                 )
         except (OSError, ValueError) as exc:
             raise CanonicalLessonWriteStorageError(
@@ -677,6 +697,22 @@ def rollback_canonical_lesson_source(
             raise CanonicalLessonWriteHistoryError(
                 "lesson revision snapshot is invalid"
             ) from exc
+
+        try:
+            current_frontmatter, _ = parse_markdown_with_frontmatter(
+                current_bytes.decode("utf-8")
+            )
+            target_frontmatter, _ = parse_markdown_with_frontmatter(target.markdown)
+            current_code = editorial_metadata(current_frontmatter.get("editorial_code"), current_frontmatter.get("editorial_issuance"))
+            target_code = editorial_metadata(target_frontmatter.get("editorial_code"), target_frontmatter.get("editorial_issuance"))
+        except (EditorialCodeValidationError, UnicodeError) as exc:
+            raise CanonicalLessonWriteHistoryError(
+                "lesson revision editorial code is invalid"
+            ) from exc
+        if current_code != target_code:
+            raise CanonicalLessonRollbackTargetError(
+                "rollback cannot change the editorial code"
+            )
 
         changed = target_bytes != current_bytes
         if changed:

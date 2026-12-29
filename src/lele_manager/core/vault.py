@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
 from lele_manager.core.canonical_mutation import canonical_mutation_boundary
+from lele_manager.core.editorial_code import editorial_metadata
+from lele_manager.core.editorial_ledger import EditorialLedger, validate_live_issuances
+from lele_manager.core.paths import resolved_data_dir
 from lele_manager.core.vault_filesystem import owned_destination, owned_markdown_paths, owned_tree_files
 from lele_manager.core.freshness import (
     normalize_review_interval_days,
@@ -158,6 +161,8 @@ def build_frontmatter(
     relationships: object = None,
     reviewed_at: object = None,
     review_interval_days: object = None,
+    editorial_code: str | None = None,
+    editorial_issuance: str | None = None,
 ) -> Dict[str, object]:
     frontmatter: Dict[str, object] = {
         "id": lesson_id,
@@ -169,6 +174,10 @@ def build_frontmatter(
     }
     if title:
         frontmatter["title"] = title
+    code, issuance = editorial_metadata(editorial_code, editorial_issuance)
+    if code is not None:
+        frontmatter["editorial_code"] = code
+        frontmatter["editorial_issuance"] = issuance
     if provenance is not None:
         frontmatter["provenance"] = provenance
 
@@ -217,6 +226,8 @@ def render_lesson_markdown(
     relationships: object = None,
     reviewed_at: object = None,
     review_interval_days: object = None,
+    editorial_code: str | None = None,
+    editorial_issuance: str | None = None,
 ) -> str:
     """Render canonical lesson bytes using the established vault conventions."""
     frontmatter = build_frontmatter(
@@ -233,6 +244,8 @@ def render_lesson_markdown(
         relationships=relationships,
         reviewed_at=reviewed_at,
         review_interval_days=review_interval_days,
+        editorial_code=editorial_code,
+        editorial_issuance=editorial_issuance,
     )
     _ = compute_frontmatter_hash(frontmatter)
     return render_markdown_with_frontmatter(frontmatter, body.strip())
@@ -256,6 +269,8 @@ def write_lesson_markdown(
     relationships: object = None,
     reviewed_at: object = None,
     review_interval_days: object = None,
+    editorial_code: str | None = None,
+    editorial_issuance: str | None = None,
 ) -> Path:
     """Write or overwrite a lesson markdown file in the vault."""
     with canonical_mutation_boundary():
@@ -288,6 +303,8 @@ def write_lesson_markdown(
             relationships=relationships,
             reviewed_at=reviewed_at,
             review_interval_days=review_interval_days,
+            editorial_code=editorial_code,
+            editorial_issuance=editorial_issuance,
         )
         md_path.parent.mkdir(parents=True, exist_ok=True)
         owned_destination(vault_dir, rel)
@@ -305,6 +322,12 @@ def import_vault_to_jsonl(
     write_missing_frontmatter: bool = True,
 ) -> Dict[str, Any]:
     """Import vault markdown files into a JSONL dataset."""
+    # Maintained Vault contexts use the canonical managed projection layout.
+    # A generic standalone export has no authority to allocate editorial codes.
+    if output_path.parent.parent == resolved_data_dir() / "vaults":
+        ledger = EditorialLedger(output_path.parent / "editorial-codes.sqlite", output_path.parent.name)
+        live_files = {path.relative_to(vault_dir).as_posix(): path.read_bytes() for path in owned_markdown_paths(vault_dir)}
+        validate_live_issuances(live_files, ledger.records())
     records = import_from_dir(
         input_dir=vault_dir,
         on_duplicate=on_duplicate,  # type: ignore[arg-type]
@@ -313,7 +336,7 @@ def import_vault_to_jsonl(
         default_topic=None,
         write_missing_frontmatter=write_missing_frontmatter,
     )
-    projection_store(output_path).publish([rec.__dict__ for rec in records.values()])
+    projection_store(output_path).publish([rec.to_dict() for rec in records.values()])
     topics = sorted({str(r.topic) for r in records.values() if r.topic})
     return {
         "n_lessons": len(records),

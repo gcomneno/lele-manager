@@ -146,7 +146,8 @@ def test_single_and_bulk_delete_bind_refresh_to_first_context(
 def test_vault_write_readback_uses_the_write_context(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    first, second = _context(tmp_path, "A"), _context(tmp_path, "B")
+    # Editorial issuance requires an actual registered UUID-shaped authority.
+    first, second = _context(tmp_path, "11111111-1111-1111-1111-111111111111"), _context(tmp_path, "22222222-2222-2222-2222-222222222222")
     projection_store(second.projection_path).publish([
         {"id": "topic/new", **_lesson_payload("from B")},
     ])

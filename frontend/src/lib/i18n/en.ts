@@ -176,6 +176,7 @@ export const en = {
   fieldDate: "Date",
   fieldTags: "Tags",
   fieldTitle: "Title",
+  fieldEditorialCode: "Editorial code",
 
   routeBrowseTitle: "Browse",
   browseImportanceMin: "Importance ≥",
