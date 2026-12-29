@@ -364,6 +364,10 @@ def test_publication_failure_never_changes_existing_sources_or_retries(
     error: Exception,
 ) -> None:
     seed(context, BASE_ID)
+    # This gate intentionally injects the failure at canonical publication,
+    # after durable issuance initialization. Ledger faults are separate tests.
+    from lele_manager.core.editorial_ledger import EditorialLedger
+    EditorialLedger(context.editorial_ledger_path, context.vault_id).initialize()
     before = canonical_bytes(context)
     calls = 0
 
@@ -672,3 +676,51 @@ def test_unreadable_canonical_source_does_not_prove_an_identity_free(
     assert response.status_code == 503, response.text
     assert canonical_bytes(context) == before
     assert not context.projection_path.exists()
+
+
+def test_automatic_editorial_code_is_distinct_from_title_id_and_non_reusing(context: ActiveVaultContext) -> None:
+    client = TestClient(server.app)
+    first = client.post("/vault/lessons", json=payload(topic="github-spec-kit", title="Free editorial title"))
+    assert first.status_code == 201, first.text
+    assert first.json()["editorial_code"] == "GSK-001"
+    assert first.json()["title"] == "Free editorial title"
+    first_id = first.json()["id"]
+    detail = client.get(f"/lessons/{first_id}")
+    assert detail.json()["editorial_code"] == "GSK-001"
+    assert client.get("/lessons").json()[0]["editorial_code"] == "GSK-001"
+    assert client.delete(f"/lessons/{first_id}").status_code == 200
+    second = client.post("/vault/lessons", json=payload(topic="github-spec-kit", title="Another title"))
+    assert second.status_code == 201, second.text
+    assert second.json()["id"] == first_id
+    assert second.json()["editorial_code"] == "GSK-002"
+
+
+def test_missing_initialized_ledger_blocks_direct_authoring(context: ActiveVaultContext) -> None:
+    client = TestClient(server.app)
+    assert client.post("/vault/lessons", json=payload()).status_code == 201
+    context.editorial_ledger_path.unlink()
+    before = canonical_bytes(context)
+    failed = client.post("/vault/lessons", json=payload())
+    assert failed.status_code == 503
+    assert failed.json()["detail"]["code"] == "editorial_ledger_unavailable"
+    assert canonical_bytes(context) == before
+    assert not context.editorial_ledger_path.exists()
+
+
+def test_recreated_lesson_never_inherits_previous_revision_history(context: ActiveVaultContext) -> None:
+    client = TestClient(server.app)
+    first = client.post("/vault/lessons", json=payload(topic="github-spec-kit"))
+    first_id = first.json()["id"]
+    revision = client.get(f"/lessons/{first_id}").json()["canonical_revision"]
+    edited = client.put(f"/lessons/{first_id}", json=payload(topic="github-spec-kit", text="Edited", expected_revision=revision))
+    assert edited.status_code == 200, edited.text
+    assert client.delete(f"/lessons/{first_id}").status_code == 200
+    recreated = client.post("/vault/lessons", json=payload(topic="github-spec-kit", title="A new lesson"))
+    assert recreated.status_code == 201, recreated.text
+    assert recreated.json()["id"] != first_id
+    assert recreated.json()["editorial_code"] == "GSK-002"
+    new_id = recreated.json()["id"]
+    new_revision = client.get(f"/lessons/{new_id}").json()["canonical_revision"]
+    edited_again = client.put(f"/lessons/{new_id}", json=payload(topic="github-spec-kit", text="New edit", expected_revision=new_revision))
+    assert edited_again.status_code == 200, edited_again.text
+    assert edited_again.json()["editorial_code"] == "GSK-002"

@@ -174,6 +174,22 @@ storage cloud o servizi remoti per la knowledge base.
 
 ## Scrittura dei metadati
 
+Le nuove LeLe salvate direttamente nell'Editor ricevono un codice editoriale di
+sola lettura come `GSK-001` per il topic `github-spec-kit`. Il codice è mostrato
+separatamente dal Titolo libero e dall'ID stabile interno in Esplora, Dettaglio
+e nell'Editor di una LeLe esistente. Resta invariato quando cambiano titolo, topic
+o ordinamento. La cancellazione non libera il numero; eventuali salti dopo un
+salvataggio fallito sono intenzionali. Le LeLe esistenti e i candidati importati
+senza codice restano validi e invariati. Non esiste una conversione automatica
+da un titolo con prefisso manuale.
+
+Se lo storico delle emissioni del Vault registrato manca o è danneggiato,
+l'emissione di nuovi codici è rifiutata. Non rimuovere il registro per riprovare
+il salvataggio. Gli snapshot con uno storico delle emissioni lo includono; il
+ripristino di uno snapshot precedente non azzera mai la sequenza. Copia,
+spostamento e ripristino tra Vault rifiutano i conflitti di provenienza del codice
+anziché rinumerare silenziosamente una LeLe.
+
 L’Editor carica suggerimenti locali in sola lettura per topic, tag e fonti
 conosciuti dalla proiezione corrente delle lesson. Sono una comodità: puoi
 scrivere un nuovo topic, tag o fonte e i suggerimenti non modificano mai i

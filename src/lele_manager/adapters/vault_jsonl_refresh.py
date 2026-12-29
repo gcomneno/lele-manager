@@ -9,6 +9,7 @@ from lele_manager.application.candidate_approval import (
     RefreshOutcome,
 )
 from lele_manager.core.vault import import_vault_to_jsonl
+from lele_manager.core.editorial_ledger import EditorialLedgerError
 from lele_manager.core.projection_store import ProjectionStoreError
 
 
@@ -20,6 +21,6 @@ class VaultJsonlRefresh:
     def refresh(self) -> RefreshOutcome:
         try:
             import_vault_to_jsonl(self._vault_dir, self._output_path)
-        except (OSError, UnicodeError, ProjectionStoreError):
+        except (OSError, UnicodeError, ProjectionStoreError, EditorialLedgerError):
             raise DerivedRefreshPortError("configured refresh failed") from None
         return RefreshOutcome()

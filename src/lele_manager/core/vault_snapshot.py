@@ -17,7 +17,7 @@ import unicodedata
 import uuid
 import zipfile
 from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Mapping
@@ -25,6 +25,9 @@ from typing import Any, Callable, Mapping
 from lele_manager.core.canonical_mutation import canonical_mutation_boundary
 from lele_manager.adapters.json_candidate_repository import JsonCandidateRepository
 from lele_manager.core.duplicate_decisions import DuplicateDecisionStore
+from lele_manager.core.editorial_ledger import (
+    EditorialLedger, EditorialLedgerError, Issuance, merge_issuances, validate_live_issuances,
+)
 from lele_manager.core.json_compat import canonical_json
 from lele_manager.core.vault_registry import ActiveVaultContext
 from lele_manager.core.vault_filesystem import assert_owned_path
@@ -32,11 +35,13 @@ from lele_manager.core.vault_filesystem import assert_owned_path
 
 FORMAT = "lele-vault-snapshot"
 SCHEMA_VERSION = 1
-RESTORE_SEMANTICS_VERSION = 1
+ISSUANCE_SCHEMA_VERSION = 2
+RESTORE_SEMANTICS_VERSION = 2
 MANIFEST_MEMBER = "manifest.json"
 CANONICAL_PREFIX = "canonical/"
 CANDIDATES_MEMBER = "editorial/candidates.json"
 DUPLICATES_MEMBER = "editorial/duplicate-decisions.json"
+ISSUANCE_MEMBER = "editorial/issuances.json"
 MAX_MEMBERS = 10_000
 MAX_MEMBER_SIZE = 32 * 1024 * 1024
 MAX_UNCOMPRESSED_SIZE = 256 * 1024 * 1024
@@ -97,6 +102,7 @@ class ValidatedSnapshot:
     canonical: tuple[SnapshotFile, ...]
     candidates: bytes
     duplicate_decisions: tuple[dict[str, str], ...]
+    issuances: tuple[Issuance, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -427,6 +433,15 @@ def create_snapshot(context: ActiveVaultContext, decisions: DuplicateDecisionSto
     }
     payload[CANDIDATES_MEMBER] = candidates
     payload[DUPLICATES_MEMBER] = decisions_bytes
+    ledger = EditorialLedger(context.editorial_ledger_path, context.vault_id)
+    try:
+        initialized = ledger.initialized()
+        records = ledger.records() if initialized else ()
+        validate_live_issuances(canonical, records)
+    except EditorialLedgerError as exc:
+        raise SnapshotValidationError(str(exc)) from exc
+    if initialized:
+        payload[ISSUANCE_MEMBER] = _canonical_bytes([asdict(record) for record in records])
     if len(payload) + 1 > MAX_MEMBERS or any(len(data) > MAX_MEMBER_SIZE for data in payload.values()):
         raise SnapshotValidationError("Vault state exceeds snapshot size limits")
     if sum(len(data) for data in payload.values()) > MAX_UNCOMPRESSED_SIZE:
@@ -438,10 +453,10 @@ def create_snapshot(context: ActiveVaultContext, decisions: DuplicateDecisionSto
     manifest = {
         "canonical_files": [rel for rel in canonical],
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "editorial_state": ["candidates", "duplicate_decisions"],
+        "editorial_state": ["candidates", "duplicate_decisions"] + (["issuances"] if initialized else []),
         "files": inventory,
         "format": FORMAT,
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": ISSUANCE_SCHEMA_VERSION if initialized else SCHEMA_VERSION,
         "source_vault": {"id": context.vault_id, "name": context.display_name},
     }
     output = io.BytesIO()
@@ -511,7 +526,7 @@ def validate_snapshot(raw: bytes) -> ValidatedSnapshot:
             not isinstance(manifest["format"], str)
             or type(manifest["schema_version"]) is not int
             or manifest["format"] != FORMAT
-            or manifest["schema_version"] != SCHEMA_VERSION
+            or manifest["schema_version"] not in (SCHEMA_VERSION, ISSUANCE_SCHEMA_VERSION)
         ):
             raise SnapshotValidationError("snapshot format or schema version is unsupported")
         if not isinstance(manifest["created_at"], str) or not manifest["created_at"]:
@@ -569,26 +584,49 @@ def validate_snapshot(raw: bytes) -> ValidatedSnapshot:
                 raise SnapshotValidationError("snapshot canonical file is absent from inventory")
             canonical.append(SnapshotFile(rel, inventory[member].size, inventory[member].sha256))
         expected_members = {f"{CANONICAL_PREFIX}{item.path}" for item in canonical} | {CANDIDATES_MEMBER, DUPLICATES_MEMBER}
+        has_issuances = manifest["schema_version"] == ISSUANCE_SCHEMA_VERSION
+        if has_issuances:
+            expected_members.add(ISSUANCE_MEMBER)
         if set(inventory) != expected_members:
             raise SnapshotValidationError("snapshot contains unsupported payload members")
-        if manifest["editorial_state"] != ["candidates", "duplicate_decisions"]:
+        if manifest["editorial_state"] != ["candidates", "duplicate_decisions"] + (["issuances"] if has_issuances else []):
             raise SnapshotValidationError("snapshot editorial state inventory is unsupported")
         canonical_bytes = {item.path: contents[f"{CANONICAL_PREFIX}{item.path}"] for item in canonical}
         candidates = contents[CANDIDATES_MEMBER]
+        issuances = None
+        try:
+            if has_issuances:
+                raw_issuances = _json_load(contents[ISSUANCE_MEMBER], "snapshot editorial issuances")
+                if not isinstance(raw_issuances, list):
+                    raise EditorialLedgerError("snapshot editorial history is malformed")
+                issuances = merge_issuances((), (Issuance.parse(record) for record in raw_issuances))
+                if len(issuances) != len(raw_issuances):
+                    raise EditorialLedgerError("snapshot editorial history contains duplicate records")
+            validate_live_issuances(canonical_bytes, issuances or ())
+        except EditorialLedgerError as exc:
+            raise SnapshotValidationError(str(exc)) from exc
         duplicate_decisions = _validate_decisions(_json_load(contents[DUPLICATES_MEMBER], "snapshot duplicate decisions"))
     with tempfile.TemporaryDirectory(prefix="lele-snapshot-validation-") as temporary:
         _validate_markdown_payload(canonical_bytes)
         _validate_candidates(candidates, Path(temporary))
-    return ValidatedSnapshot(raw, _digest(raw), source["id"], source["name"], manifest["created_at"], tuple(canonical), candidates, duplicate_decisions)
+    return ValidatedSnapshot(raw, _digest(raw), source["id"], source["name"], manifest["created_at"], tuple(canonical), candidates, duplicate_decisions, issuances)
 
 
 def _target_state_digest(context: ActiveVaultContext, decisions: DuplicateDecisionStore) -> str:
     canonical = read_canonical_markdown_files(context.vault_dir)
     candidates = _read_regular_state_file(context.candidates_path, "candidate state") or b""
+    ledger = EditorialLedger(context.editorial_ledger_path, context.vault_id)
+    try:
+        initialized = ledger.initialized()
+        history = ledger.records() if initialized else ()
+        validate_live_issuances(canonical, history)
+    except EditorialLedgerError as exc:
+        raise SnapshotTargetError(str(exc)) from exc
     state = {
         "canonical": [{"path": path, "sha256": _digest(data)} for path, data in canonical.items()],
         "candidates_sha256": _digest(candidates),
         "decisions": decisions.export_scope(context.duplicate_decision_scope),
+        "issuances": [asdict(record) for record in history] if initialized else None,
     }
     return _digest(_canonical_bytes(state))
 
@@ -610,14 +648,26 @@ def _preview_digest(validated: ValidatedSnapshot, context: ActiveVaultContext, t
 
 def preview_restore(validated: ValidatedSnapshot, context: ActiveVaultContext, decisions: DuplicateDecisionStore) -> RestorePreview:
     current = read_canonical_markdown_files(context.vault_dir)
+    target_state = _target_state_digest(context, decisions)
     with zipfile.ZipFile(io.BytesIO(validated.raw)) as archive:
         incoming = {item.path: archive.read(f"{CANONICAL_PREFIX}{item.path}") for item in validated.canonical}
+    ledger = EditorialLedger(context.editorial_ledger_path, context.vault_id)
+    try:
+        initialized = ledger.initialized()
+        history = ledger.records() if initialized else ()
+        validate_live_issuances(current, history)
+        if validated.issuances is not None and not initialized and validated.source_vault_id == context.vault_id:
+            raise EditorialLedgerError("cannot recover missing history for the same Vault from a potentially stale snapshot")
+        combined = merge_issuances(history, validated.issuances or ())
+        validate_live_issuances(incoming, combined)
+    except EditorialLedgerError as exc:
+        raise SnapshotTargetError(str(exc)) from exc
     additions = tuple(sorted(set(incoming) - set(current)))
     removals = tuple(sorted(set(current) - set(incoming)))
     replacements = tuple(sorted(path for path in set(current) & set(incoming) if current[path] != incoming[path]))
     unchanged = tuple(sorted(path for path in set(current) & set(incoming) if current[path] == incoming[path]))
-    plan = _preview_digest(validated, context, _target_state_digest(context, decisions))
-    return RestorePreview(plan, context.vault_id, context.display_name, str(context.vault_dir), validated.source_vault_id, validated.source_vault_name, len(incoming), additions, replacements, removals, unchanged, ("candidate staging", "duplicate decisions"), ("projection rebuilt", "similarity cache invalidated", "topic model invalidated"))
+    plan = _preview_digest(validated, context, target_state)
+    return RestorePreview(plan, context.vault_id, context.display_name, str(context.vault_dir), validated.source_vault_id, validated.source_vault_name, len(incoming), additions, replacements, removals, unchanged, ("candidate staging", "duplicate decisions") + (("editorial issuance history merged",) if validated.issuances is not None else ()), ("projection rebuilt", "similarity cache invalidated", "topic model invalidated"))
 
 
 def _assert_safe_destination(root: Path, rel: str) -> Path:
@@ -796,6 +846,15 @@ def _restore_apply_locked(
     changed = {path for path in set(current) | set(incoming) if current.get(path) != incoming.get(path)}
     for rel in changed:
         _assert_safe_destination(context.vault_dir, rel)
+    # Reservations deliberately remain even if a later canonical write rolls back.
+    if validated.issuances is not None:
+        ledger = EditorialLedger(context.editorial_ledger_path, context.vault_id)
+        try:
+            if not ledger.initialized():
+                ledger.initialize()
+            ledger.merge(validated.issuances)
+        except EditorialLedgerError as exc:
+            raise SnapshotTargetError(str(exc)) from exc
     candidates_before = _read_regular_state_file(context.candidates_path, "candidate state")
     decisions_before = decisions.export_scope(context.duplicate_decision_scope)
     try:

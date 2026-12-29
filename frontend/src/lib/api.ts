@@ -17,6 +17,7 @@ export interface Lesson {
   tags?: string[] | null;
   date?: string | null;
   title?: string | null;
+  editorial_code?: string | null;
   created_at?: string | null;
   reviewed_at?: string | null;
   review_interval_days?: number | null;

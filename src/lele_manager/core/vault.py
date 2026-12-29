@@ -8,6 +8,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from lele_manager.core.canonical_mutation import canonical_mutation_boundary
 from lele_manager.core.editorial_code import normalize_editorial_code
+from lele_manager.core.editorial_ledger import EditorialLedger, validate_live_issuances
+from lele_manager.core.paths import resolved_data_dir
 from lele_manager.core.vault_filesystem import owned_destination, owned_markdown_paths, owned_tree_files
 from lele_manager.core.freshness import (
     normalize_review_interval_days,
@@ -313,6 +315,12 @@ def import_vault_to_jsonl(
     write_missing_frontmatter: bool = True,
 ) -> Dict[str, Any]:
     """Import vault markdown files into a JSONL dataset."""
+    # Maintained Vault contexts use the canonical managed projection layout.
+    # A generic standalone export has no authority to allocate editorial codes.
+    if output_path.parent.parent == resolved_data_dir() / "vaults":
+        ledger = EditorialLedger(output_path.parent / "editorial-codes.sqlite", output_path.parent.name)
+        live_files = {path.relative_to(vault_dir).as_posix(): path.read_bytes() for path in owned_markdown_paths(vault_dir)}
+        validate_live_issuances(live_files, ledger.records())
     records = import_from_dir(
         input_dir=vault_dir,
         on_duplicate=on_duplicate,  # type: ignore[arg-type]
@@ -321,7 +329,7 @@ def import_vault_to_jsonl(
         default_topic=None,
         write_missing_frontmatter=write_missing_frontmatter,
     )
-    projection_store(output_path).publish([rec.__dict__ for rec in records.values()])
+    projection_store(output_path).publish([rec.to_dict() for rec in records.values()])
     topics = sorted({str(r.topic) for r in records.values() if r.topic})
     return {
         "n_lessons": len(records),

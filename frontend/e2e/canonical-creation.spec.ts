@@ -50,7 +50,9 @@ async function create(
   const response = await responsePromise
   expect(response.status(), await response.text()).toBe(201)
 
-  const result = await response.json() as { id: string }
+  const result = await response.json() as { id: string; editorial_code: string }
+  expect(result.editorial_code).toMatch(/^USA-[0-9]{3,}$/)
+  await expect(page.getByTestId("detail-editorial-code")).toContainText(result.editorial_code)
 
   await expect(page.getByRole('heading', {
     name: result.id, exact: true,
@@ -107,11 +109,15 @@ test('real Editor creates distinct same-topic/date lessons and preserves canonic
     const firstDetail = await page.request.get(`/lessons/${first}`)
     const firstLesson = await firstDetail.json()
     expect(firstLesson.text).toBe('Original synthetic knowledge A.')
+    expect(firstLesson.title).toBe('Synthetic lesson A')
+    expect(firstLesson.editorial_code).toMatch(/^USA-[0-9]{3,}$/)
 
     const secondDetail = await page.request.get(`/lessons/${second}`)
     const secondLesson = await secondDetail.json()
     expect(secondLesson.text).toBe('Different synthetic knowledge B.')
     expect(secondLesson.relationships.extends).toEqual([first])
+    expect(secondLesson.title).toBe('Synthetic lesson B')
+    expect(secondLesson.editorial_code).not.toBe(firstLesson.editorial_code)
 
     expect(await readFile(originalPath)).toEqual(original)
   } finally {

@@ -68,6 +68,11 @@ class ActiveVaultContext:
     duplicate_decision_scope: str
 
     @property
+    def editorial_ledger_path(self) -> Path:
+        """Durable issuance history, never a rebuildable projection."""
+        return self.candidates_path.parent / "editorial-codes.sqlite"
+
+    @property
     def revision_history_path(self) -> Path:
         """Durable revision history in this Vault's existing editorial scope."""
         return self.candidates_path.parent / "lesson-revisions.json"

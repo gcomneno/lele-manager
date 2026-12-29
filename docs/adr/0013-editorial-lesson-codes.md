@@ -3,9 +3,9 @@
 ## Decision and status
 
 Accepted design for [issue #288](https://github.com/gcomneno/lele-manager/issues/288),
-without migration of existing lessons. Implementation and integration are not yet
-qualified by this record. The first implementation is limited to direct Vault
-lesson authoring; enablement requires every acceptance gate below.
+without migration of existing lessons. V1 issuance is limited to direct Vault
+lesson authoring. Candidate approvals, generic lesson APIs and existing
+code-less sources do not allocate codes. Qualification is tracked by #288.
 
 ## Identity and presentation
 
@@ -56,8 +56,9 @@ issuance event). Independent Vaults can issue the same code and technical ID;
 matching strings alone cannot prove identity across Vaults.
 
 Initialization must be an explicit, serialized transition, durably recorded
-outside the ledger itself (in the existing UUID registry lifecycle). Store the
-same UUID and schema identity in the ledger. Missing/corrupt/wrong-UUID ledger
+outside the ledger itself (in the parent managed `vaults/` directory of the
+existing UUID state layout). Store the same UUID, schema and unique initialization
+generation in the SQLite ledger. Missing/corrupt/wrong-UUID ledger
 or an ambiguous initialization state must refuse issuance rather than recreate
 an empty history. Opening a registered, initialized ledger must use read/write
 existing-only mode; simply calling `connect` on a missing database is unsafe.
@@ -133,5 +134,37 @@ file. This validates only the SQLite transaction mechanism in synthetic files;
 it is not the final ledger implementation. The fixture initializes its own
 temporary databases. It cannot prove recovery from lost or maliciously edited
 history, registry initialization crashes, or canonical publication failures.
-Registry, canonical publication, snapshot and transfer integration are mandatory
-remaining gates.
+At that qualification stage, registry, canonical publication, snapshot and
+transfer integration remained mandatory gates; the implementation is described
+below.
+
+## Implemented format and operational limits
+
+The ledger is `editorial-codes.sqlite` in the registered Vault's managed state.
+The independently persisted `editorial-ledger-<uuid>.init` marker resides in
+its parent `vaults/` directory. The marker is created exclusively and synced
+before opening the new ledger; a failed/empty marker or a missing initialized
+ledger is never silently replaced. A bounded wait permits another process to
+finish first initialization, not to recover a crashed history. The SQLite
+reservation is committed before the create-only Markdown publication. A failed
+publication consumes the number. If an internal ID has preserved revision
+history, new automatic authoring advances to a free internal ID rather than
+attaching obsolete revision history to a new lesson.
+
+Snapshots without a ledger retain schema v1; snapshots with initialized issuance
+history use schema v2 with a checksummed `editorial/issuances.json` payload. The
+payload contains every historical issuance, including abandoned reservations.
+Restore merges rather than replaces destination history, and preview digests bind
+history. COPY/MOVE reserves the verified source event in the destination before
+publication or source removal. Conflicting histories fail without canonical
+writes. An old code-less snapshot remains restorable without resetting the ledger.
+A v1 artifact containing unproven editorial codes is refused. Reconstructing a
+missing ledger for the same UUID from an older v2 backup is not safe and is
+not automatic; recover the intact marker and authoritative history separately.
+This does not prevent reading existing canonical lesson content.
+
+This mechanism protects maintained operations and independently running local
+issuers. It is not a distributed coordination protocol for offline clones or a
+proof against arbitrary manual replacement of registry, marker and ledger. POSIX
+initialization additionally syncs directories; abrupt process exit is tested.
+No claim of power-loss qualification on every supported filesystem is made.

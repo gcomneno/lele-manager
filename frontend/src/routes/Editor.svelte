@@ -560,6 +560,9 @@
         oninput={invalidateSimilarity}
       />
     </label>
+    {#if loadedLesson?.editorial_code}
+      <p data-testid="editor-editorial-code">{$messages.fieldEditorialCode}: <strong>{loadedLesson.editorial_code}</strong></p>
+    {/if}
     <label class="body-label">
       <FieldLabel label={$messages.editorBodyLabel} />
       <textarea

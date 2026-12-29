@@ -167,6 +167,20 @@ account, telemetry, cloud storage or remote knowledge service.
 
 ## Metadata authoring
 
+New lessons saved directly in Editor receive a read-only editorial code such as
+`GSK-001` for topic `github-spec-kit`. The code is shown separately from the free
+Title and internal stable ID in Browse, Detail and the existing-lesson Editor.
+It stays unchanged when the title, topic or ordering changes. Deletion never
+releases its number; sequence gaps after a failed save are intentional. Existing
+lessons and candidates imported without a code remain valid and unchanged.
+There is no automatic conversion from a manually prefixed title.
+
+If the registered Vault's issuance history is missing or damaged, new editorial
+code issuance is refused. Do not remove the ledger to retry a save. Vault snapshots
+with issuance history include it; restoring a legacy snapshot never resets the
+sequence. Cross-Vault copy/move and restore reject conflicting code lineage rather
+than silently renumbering a lesson.
+
 Editor loads local, read-only suggestions for known topics, tags, and sources
 from the current lesson projection. They are conveniences: you may write a new
 topic, tag, or source, and suggestions never change metadata automatically.
