@@ -29,9 +29,19 @@
 
   interface Props {
     id?: string
+    fromId?: string
   }
 
-  let { id }: Props = $props()
+  let { id, fromId }: Props = $props()
+
+  type InheritanceField = 'topic' | 'source' | 'tags' | 'review' | 'importance'
+  let inheritanceSource = $state<LessonDetail | null>(null)
+  let inheritanceLoading = $state(false)
+  let inheritanceError = $state(false)
+  let inheritanceSelection = $state<InheritanceField[]>([])
+  let inheritanceAppliedCount = $state(0)
+  let inheritanceDetails: HTMLDetailsElement | undefined = $state()
+  let reviewInput: HTMLInputElement | undefined = $state()
 
   let advancedMetadata: HTMLDetailsElement | undefined = $state()
   let topicInput: HTMLInputElement | undefined = $state()
@@ -108,6 +118,86 @@
       return true
     })
   })
+
+  // Empty fields only; defaults and pending tag input are protected.
+  let inheritedTags = $derived.by(() => {
+    const seen = new Set<string>()
+    return (inheritanceSource?.tags ?? []).map(tag => tag.trim()).filter(tag => {
+      const key = normalized(tag)
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  })
+  let inheritedReview = $derived.by(() => {
+    const value = inheritanceSource?.review_interval_days
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 3650
+      ? value : undefined
+  })
+  let inheritanceFields = $derived.by(() => {
+    const candidates: { key: InheritanceField; label: string; value: string; populated: boolean; available: boolean }[] = [
+      { key: 'topic', label: $messages.fieldTopic, value: inheritanceSource?.topic?.trim() ?? '', populated: !!topic.trim(), available: !!inheritanceSource?.topic?.trim() },
+      { key: 'source', label: $messages.fieldSource, value: inheritanceSource?.source?.trim() ?? '', populated: !!source.trim(), available: !!inheritanceSource?.source?.trim() },
+      { key: 'tags', label: $messages.fieldTags, value: inheritedTags.join(', '), populated: tags.length > 0 || !!tagDraft.trim(), available: inheritedTags.length > 0 },
+      { key: 'review', label: $messages.editorReviewInterval, value: String(inheritedReview ?? ''), populated: reviewIntervalDays !== undefined || !!reviewInput?.validity.badInput, available: inheritedReview !== undefined },
+      { key: 'importance', label: $messages.fieldImportance, value: String(inheritanceSource?.importance ?? ''), populated: true, available: inheritanceSource?.importance != null },
+    ]
+    return candidates.map(field => ({ ...field, eligible: field.available && !field.populated }))
+  })
+  let selectedInheritanceFields = $derived(inheritanceFields.filter(field => field.eligible && inheritanceSelection.includes(field.key)))
+
+  $effect(() => {
+    const eligible = inheritanceSelection.filter(key => inheritanceFields.some(field => field.key === key && field.eligible))
+    if (eligible.length !== inheritanceSelection.length) inheritanceSelection = eligible
+  })
+
+  async function loadInheritanceSource(sourceId: string) {
+    inheritanceLoading = true
+    inheritanceError = false
+    try {
+      const sourceLesson = await api.getLesson(sourceId)
+      if (sourceLesson.id !== sourceId) throw new Error('Source identity mismatch')
+      inheritanceSource = sourceLesson
+    } catch {
+      inheritanceError = true
+    } finally {
+      inheritanceLoading = false
+    }
+  }
+
+  function applyInheritance() {
+    // Re-evaluate current eligibility at activation, without writing the Vault.
+    const selected = selectedInheritanceFields.map(field => field.key)
+    let applied = 0
+    if (selected.includes('topic') && !topic.trim() && inheritanceSource?.topic?.trim()) {
+      topic = inheritanceSource.topic.trim()
+      applied++
+    }
+    if (selected.includes('source') && !source.trim() && inheritanceSource?.source?.trim()) {
+      source = inheritanceSource.source.trim()
+      applied++
+    }
+    if (selected.includes('tags') && !tags.length && !tagDraft.trim() && inheritedTags.length) {
+      tags = [...inheritedTags]
+      applied++
+    }
+    if (selected.includes('review') && reviewIntervalDays === undefined && !reviewInput?.validity.badInput && inheritedReview !== undefined) {
+      reviewIntervalDays = inheritedReview
+      applied++
+    }
+    inheritanceAppliedCount = applied
+    inheritanceSelection = []
+    if (applied) invalidateSimilarity()
+    inheritanceDetails?.querySelector('summary')?.focus()
+  }
+
+  function cancelInheritance() {
+    inheritanceSelection = []
+    if (inheritanceDetails) {
+      inheritanceDetails.open = false
+      inheritanceDetails.querySelector('summary')?.focus()
+    }
+  }
 
   let topK = $state(5)
   let minScore = $state(0.1)
@@ -574,6 +664,8 @@
     loadMetadataOptions()
     if (id) {
       loadExisting(id)
+    } else if (fromId) {
+      loadInheritanceSource(fromId)
     }
   })
 </script>
@@ -726,6 +818,63 @@
       </div>
     </div>
 
+    {#if !id && fromId}
+      <details
+        bind:this={inheritanceDetails}
+        class="advanced-options"
+        data-testid="editor-inheritance"
+        open
+        ontoggle={(event) => {
+          if (!event.currentTarget.open) inheritanceSelection = []
+        }}
+      >
+        <summary>{$messages.editorInheritMetadata}</summary>
+        <p class="inheritance-source">
+          {$messages.editorInheritanceSource}:
+          <strong>{inheritanceSource?.title || fromId}</strong>
+          {#if inheritanceSource?.title}<span>({fromId})</span>{/if}
+        </p>
+        <p class="field-help">{$messages.editorInheritanceHelp}</p>
+        {#if inheritanceLoading}
+          <p role="status">{$messages.commonLoading}</p>
+        {:else if inheritanceError}
+          <FormStatus message={$messages.editorInheritanceUnavailable} tone="warning" />
+        {:else if inheritanceSource}
+          <fieldset class="inheritance-options">
+            <legend>{$messages.editorInheritanceSelect}</legend>
+            {#each inheritanceFields as field (field.key)}
+              <label class="inheritance-choice">
+                <input
+                  type="checkbox"
+                  value={field.key}
+                  bind:group={inheritanceSelection}
+                  disabled={!field.eligible}
+                  aria-describedby={`inheritance-reason-${field.key}`}
+                />
+                <span>
+                  <strong>{field.label}</strong>: {field.value || '—'}
+                  <span class="field-help inheritance-reason" id={`inheritance-reason-${field.key}`}>
+                    {field.populated ? $messages.editorInheritancePopulated : field.available ? $messages.editorInheritanceEligible : $messages.editorInheritanceEmpty}
+                  </span>
+                </span>
+              </label>
+            {/each}
+          </fieldset>
+          <div class="inheritance-actions">
+            <Button variant="secondary" size="compact" onclick={applyInheritance} disabled={!selectedInheritanceFields.length}>
+              {$messages.editorInheritanceApply}
+            </Button>
+            <Button variant="secondary" size="compact" onclick={cancelInheritance}>
+              {$messages.editorInheritanceCancel}
+            </Button>
+          </div>
+          {#if inheritanceAppliedCount}
+            <p role="status" class="field-help">{formatMessage($messages.editorInheritanceApplied, { count: inheritanceAppliedCount })}</p>
+          {/if}
+        {/if}
+      </details>
+    {/if}
+
     <details bind:this={advancedMetadata} class="advanced-options" data-testid="editor-advanced-metadata">
       <summary>{$messages.editorAdvancedMetadata}</summary>
       <div class="meta-grid disclosure-content">
@@ -775,6 +924,7 @@
           <label for="editor-review-interval"><FieldLabel label={$messages.editorReviewInterval} /></label>
           <input
             id="editor-review-interval"
+            bind:this={reviewInput}
             aria-describedby="editor-review-interval-help"
             type="number"
             min="1"
@@ -1073,6 +1223,26 @@
   .field-help { font-size: 0.75rem; color: var(--muted); }
   .delete-action { border: 1px solid #a22; border-radius: var(--radius-sm); background: var(--color-surface); color: #8b1717; font-weight: 700; padding: 6px 10px; }
   .delete-action:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .inheritance-source { overflow-wrap: anywhere; margin: 0 0 var(--space-2); }
+  .inheritance-source span { display: block; font-size: var(--font-size-sm); color: var(--muted); }
+  .inheritance-options {
+    min-width: 0;
+    border: 0;
+    padding: 0;
+    margin: var(--space-3) 0;
+    display: grid;
+    gap: var(--space-2);
+  }
+  .inheritance-options legend { font-weight: var(--font-weight-semibold); font-size: var(--font-size-sm); margin-bottom: var(--space-2); }
+  .inheritance-choice {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    overflow-wrap: anywhere;
+    color: var(--text);
+  }
+  .inheritance-choice input[type="checkbox"] { width: 1.15rem; height: 1.15rem; min-height: 0; margin: 0; accent-color: var(--accent); }
+  .inheritance-reason { display: block; }
+  .inheritance-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
   .tag-field { display: grid; gap: var(--space-2); }
   .tag-input { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
   .tag-input input { flex: 1 1 13rem; width: auto; }

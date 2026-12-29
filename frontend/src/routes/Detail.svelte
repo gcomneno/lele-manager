@@ -240,6 +240,14 @@
           variant="secondary"
           size="compact"
           class="lele-secondary-button"
+          onclick={() => navigate({ view: 'editor', fromId: lesson!.id })}
+        >
+          {$messages.lessonNewRelated}
+        </Button>
+        <Button
+          variant="secondary"
+          size="compact"
+          class="lele-secondary-button"
           onclick={inspectSimilarity}
         >
           {$messages.lessonInspect}
