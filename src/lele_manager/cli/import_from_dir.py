@@ -36,7 +36,7 @@ from lele_manager.core.lifecycle import (
     normalize_superseded_by,
     validate_supersession_chain,
 )
-from lele_manager.core.editorial_code import EditorialCodeValidationError, normalize_editorial_code
+from lele_manager.core.editorial_code import EditorialCodeValidationError, editorial_metadata
 from lele_manager.core.projection_store import ProjectionStoreError
 from lele_manager.core.relationships import (
     CanonicalRelationshipType,
@@ -66,11 +66,13 @@ class LeLeRecord:
     frontmatter: Dict[str, object]
     frontmatter_hash: str
     editorial_code: str | None = None
+    editorial_issuance: str | None = None
 
     def to_dict(self) -> dict[str, object]:
         result = asdict(self)
         if self.editorial_code is None:
             result.pop("editorial_code")
+            result.pop("editorial_issuance")
         return result
 
 
@@ -336,7 +338,7 @@ def analyze_import_from_dir(
             title = frontmatter["title"].strip() or None
 
         try:
-            editorial_code = normalize_editorial_code(frontmatter.get("editorial_code"))
+            editorial_code, editorial_issuance = editorial_metadata(frontmatter.get("editorial_code"), frontmatter.get("editorial_issuance"))
         except EditorialCodeValidationError as exc:
             plan.validation_problems.append(ValidationProblem(
                 code="invalid_editorial_code", message=str(exc), path=rel_path,
@@ -462,6 +464,7 @@ def analyze_import_from_dir(
             frontmatter=frontmatter,
             frontmatter_hash=frontmatter_hash,
             editorial_code=editorial_code,
+            editorial_issuance=editorial_issuance,
         )
 
         # Duplicati

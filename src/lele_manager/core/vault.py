@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional
 
 from lele_manager.core.canonical_mutation import canonical_mutation_boundary
-from lele_manager.core.editorial_code import normalize_editorial_code
+from lele_manager.core.editorial_code import editorial_metadata
 from lele_manager.core.editorial_ledger import EditorialLedger, validate_live_issuances
 from lele_manager.core.paths import resolved_data_dir
 from lele_manager.core.vault_filesystem import owned_destination, owned_markdown_paths, owned_tree_files
@@ -162,6 +162,7 @@ def build_frontmatter(
     reviewed_at: object = None,
     review_interval_days: object = None,
     editorial_code: str | None = None,
+    editorial_issuance: str | None = None,
 ) -> Dict[str, object]:
     frontmatter: Dict[str, object] = {
         "id": lesson_id,
@@ -173,8 +174,10 @@ def build_frontmatter(
     }
     if title:
         frontmatter["title"] = title
-    if editorial_code is not None:
-        frontmatter["editorial_code"] = normalize_editorial_code(editorial_code)
+    code, issuance = editorial_metadata(editorial_code, editorial_issuance)
+    if code is not None:
+        frontmatter["editorial_code"] = code
+        frontmatter["editorial_issuance"] = issuance
     if provenance is not None:
         frontmatter["provenance"] = provenance
 
@@ -224,6 +227,7 @@ def render_lesson_markdown(
     reviewed_at: object = None,
     review_interval_days: object = None,
     editorial_code: str | None = None,
+    editorial_issuance: str | None = None,
 ) -> str:
     """Render canonical lesson bytes using the established vault conventions."""
     frontmatter = build_frontmatter(
@@ -241,6 +245,7 @@ def render_lesson_markdown(
         reviewed_at=reviewed_at,
         review_interval_days=review_interval_days,
         editorial_code=editorial_code,
+        editorial_issuance=editorial_issuance,
     )
     _ = compute_frontmatter_hash(frontmatter)
     return render_markdown_with_frontmatter(frontmatter, body.strip())
@@ -265,6 +270,7 @@ def write_lesson_markdown(
     reviewed_at: object = None,
     review_interval_days: object = None,
     editorial_code: str | None = None,
+    editorial_issuance: str | None = None,
 ) -> Path:
     """Write or overwrite a lesson markdown file in the vault."""
     with canonical_mutation_boundary():
@@ -298,6 +304,7 @@ def write_lesson_markdown(
             reviewed_at=reviewed_at,
             review_interval_days=review_interval_days,
             editorial_code=editorial_code,
+            editorial_issuance=editorial_issuance,
         )
         md_path.parent.mkdir(parents=True, exist_ok=True)
         owned_destination(vault_dir, rel)

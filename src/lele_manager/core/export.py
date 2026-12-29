@@ -42,6 +42,8 @@ def lesson_to_markdown_block(lesson: Mapping[str, Any], *, include_frontmatter: 
             frontmatter["title"] = lesson["title"]
         if lesson.get("editorial_code"):
             frontmatter["editorial_code"] = lesson["editorial_code"]
+            if lesson.get("editorial_issuance"):
+                frontmatter["editorial_issuance"] = lesson["editorial_issuance"]
 
         lifecycle = str(lesson.get("lifecycle") or "active").strip() or "active"
         if lifecycle != "active":

@@ -46,6 +46,12 @@ statelessly. A source, destination, operation, selection, resolution, registry
 context, or canonical-state change produces a stale-plan failure before the
 planned mutation begins.
 
+For code-bearing sources, [ADR 0013](0013-editorial-lesson-codes.md) additionally
+requires exact issuance-event lineage. The plan binds both histories; successful
+transfer reserves the existing event in the destination before creation or
+source removal. A same-code/same-ID pair with different issuance events is not
+the same canonical record. Conflicts never rename codes or remove the source.
+
 ## Mutation and result buckets
 
 Destination canonical create is atomic and create-only; a late collision never

@@ -26,9 +26,12 @@ def _context(tmp_path: Path, label: str) -> ActiveVaultContext:
 
 
 def _write(context: ActiveVaultContext, code: str | None) -> Path:
+    event = next((record.event_id for record in _ledger(context).records() if record.code == code), None)
+    if code is not None and event is None:
+        event = str(uuid4())
     return write_lesson_markdown(context.vault_dir, lesson_id="git/lesson", body="Body", topic="git",
                                  source="note", importance=3, tags=[], date="2026-12-29", title="Free title",
-                                 editorial_code=code)
+                                 editorial_code=code, editorial_issuance=event)
 
 
 def _ledger(context: ActiveVaultContext) -> EditorialLedger:
@@ -120,8 +123,12 @@ def test_independent_same_code_and_id_cannot_delete_source_on_move(tmp_path: Pat
         ledger = _ledger(context)
         ledger.initialize()
         _write(context, ledger.reserve("git", "git/lesson"))
-    with pytest.raises(VaultTransferConflictError, match="lineage"):
-        preview_transfer(operation="move", source=source, destination=target, selections=(("git/lesson", None),))
+    with pytest.raises(VaultTransferConflictError, match="explicit resolution"):
+        preview = preview_transfer(operation="move", source=source, destination=target, selections=(("git/lesson", None),))
+        from lele_manager.core.vault_transfer import execute_transfer
+        execute_transfer(operation="move", source=source, destination=target, selections=(("git/lesson", None),),
+                         plan_digest=preview.plan_digest, resolve_source=lambda: source, resolve_destination=lambda: target,
+                         reconcile_destination=lambda _: None, reconcile_source=lambda _: None)
     assert next(source.vault_dir.rglob("*.md")).exists()
     assert next(target.vault_dir.rglob("*.md")).exists()
 
@@ -139,3 +146,27 @@ def test_registered_import_rejects_unproven_external_code_without_mutation(tmp_p
     assert not context.projection_path.exists()
     assert not context.editorial_ledger_path.exists()
     assert path.read_bytes() == original
+
+
+def test_transplanted_same_code_and_id_cannot_claim_independent_issuance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from lele_manager.core.vault import import_vault_to_jsonl
+    from lele_manager.core.editorial_ledger import EditorialLedgerError
+
+    source = _context(tmp_path, "source")
+    target = _context(tmp_path, "target")
+    monkeypatch.setenv("LELE_DATA_DIR", str(tmp_path / "data"))
+    for context in (source, target):
+        ledger = _ledger(context)
+        ledger.initialize()
+        assert ledger.reserve("git", "git/lesson") == "GIT-001"
+        _write(context, "GIT-001")
+    original_target = next(target.vault_dir.rglob("*.md"))
+    source_path = next(source.vault_dir.rglob("*.md"))
+    copied_bytes = source_path.read_bytes()
+    assert copied_bytes != original_target.read_bytes()  # only the event ID differs
+    original_target.write_bytes(copied_bytes)
+    with pytest.raises(EditorialLedgerError, match="lineage"):
+        import_vault_to_jsonl(target.vault_dir, target.projection_path)
+    assert original_target.read_bytes() == copied_bytes
+    assert source_path.read_bytes() == copied_bytes
+    assert not target.projection_path.exists()

@@ -67,7 +67,15 @@ rebuilt, similarity cache invalidated, and old topic model removed. A derived
 failure is reported as partial success: canonical restore remains true and
 requires a later derived refresh.
 
-Only schema version `1` is accepted. Future versions are rejected rather than
-best-effort imported. This reusable domain capability is the backup boundary
+Schema versions `1` and `2` are accepted. Version `2` adds the checksummed
+`editorial/issuances.json` history when editorial issuance has been initialized,
+as specified by [ADR 0013](0013-editorial-lesson-codes.md). That durable history
+is merged monotonically into the selected destination, never replaced or
+rewound by restore. The preview digest binds issuance history; conflicting or
+unproven code/event bindings refuse restore before canonical mutation. A v1
+code-less snapshot continues to restore exactly without resetting existing
+issuances. Issuance reservations are not rolled back if a later canonical
+application fails. Future versions are rejected rather than best-effort
+imported. This reusable domain capability is the backup boundary
 that #194 can call before a future destructive operation; it is not a merge,
-transfer, retention, cloud, encryption, history, or Danger Zone feature.
+transfer, retention, cloud, encryption, lesson revision history, or Danger Zone feature.

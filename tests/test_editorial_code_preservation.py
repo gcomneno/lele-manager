@@ -12,7 +12,7 @@ from lele_manager.application.lesson_writing import (
     write_revisioned_canonical_lesson_source,
 )
 from lele_manager.cli.import_from_dir import parse_markdown_with_frontmatter
-from lele_manager.core.editorial_code import EditorialCodeValidationError, normalize_editorial_code
+from lele_manager.core.editorial_code import EditorialCodeValidationError, editorial_metadata, normalize_editorial_code
 from lele_manager.core.lesson_revision_history import (
     LessonRevision,
     LessonRevisionHistoryStore,
@@ -21,6 +21,7 @@ from lele_manager.core.lesson_revision_history import (
 from lele_manager.core.vault import write_lesson_markdown
 
 LESSON_ID = "github-spec-kit/example"
+EVENT = "11111111-1111-1111-1111-111111111111"
 
 
 @pytest.mark.parametrize("code", ["GSK-001", "ABC-999", "AAA-1000", None])
@@ -39,6 +40,7 @@ def _write(vault: Path, code: str | None, title: str) -> Path:
         vault, lesson_id=LESSON_ID, body="Before", topic="github-spec-kit",
         source="note", importance=3, tags=[], date="2026-12-29", title=title,
         editorial_code=code,
+        editorial_issuance=EVENT if code else None,
     )
 
 
@@ -55,6 +57,7 @@ def test_ordinary_edit_and_revision_rollback_preserve_code_and_title(
     before = path.read_bytes()
     snapshot = _snapshot(vault)
     assert snapshot.editorial_code == code
+    assert snapshot.editorial_issuance == (EVENT if code else None)
     assert snapshot.title == title
     store = LessonRevisionHistoryStore(tmp_path / "revisions.json")
     changed = write_revisioned_canonical_lesson_source(
@@ -65,6 +68,7 @@ def test_ordinary_edit_and_revision_rollback_preserve_code_and_title(
     )
     updated = _snapshot(vault)
     assert updated.editorial_code == code
+    assert updated.editorial_issuance == (EVENT if code else None)
     assert updated.title == "Renamed title"
     frontmatter, _ = parse_markdown_with_frontmatter(path.read_text())
     assert ("editorial_code" in frontmatter) == (code is not None)
@@ -90,7 +94,7 @@ def test_non_revisioned_edit_preserves_code(tmp_path: Path) -> None:
 def test_rollback_cannot_replace_issued_code(tmp_path: Path) -> None:
     vault = tmp_path / "vault"
     path = _write(vault, "GSK-001", "Free title")
-    old_markdown = path.read_text().replace("GSK-001", "GSK-002")
+    old_markdown = path.read_text().replace(EVENT, "22222222-2222-2222-2222-222222222222")
     current = path.read_text()
     store = LessonRevisionHistoryStore(tmp_path / "revisions.json")
     for number, content, action in [(0, old_markdown, "baseline"), (1, current, "edit")]:
@@ -108,3 +112,11 @@ def test_rollback_cannot_replace_issued_code(tmp_path: Path) -> None:
         )
     assert path.read_text() == current
     assert len(store.list(LESSON_ID)) == 2
+
+
+def test_code_bearing_markdown_requires_internal_event() -> None:
+    with pytest.raises(EditorialCodeValidationError):
+        editorial_metadata("GSK-001", None)
+    with pytest.raises(EditorialCodeValidationError):
+        editorial_metadata(None, EVENT)
+    assert editorial_metadata("GSK-001", EVENT) == ("GSK-001", EVENT)

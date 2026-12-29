@@ -480,7 +480,8 @@ voluto esplicitamente.
 Usa **Vault** per creare uno snapshot portabile di un Vault registrato scelto
 esplicitamente. **Crea snapshot** scarica uno ZIP versionato senza cambiare il
 Vault attivo. Include Markdown canonici, staging candidati e decisioni sui
-duplicati di quel Vault; esclude registro globale, proiezione JSONL, cache di
+duplicati di quel Vault e storico delle emissioni, se inizializzato; esclude
+registro globale, proiezione JSONL, cache di
 similarità e modello topic.
 
 Per ripristinare, scegli uno ZIP locale e una destinazione già registrata,
@@ -497,11 +498,13 @@ sorgente/destinazione non sicuro.
 
 La destinazione conserva UUID di registro, nome visualizzato, percorso e stato
 attivo anche per uno snapshot proveniente da un altro Vault. Candidati e
-decisioni sono ripristinati solo nel relativo scope. Al successo LeLe Manager
+decisioni sono ripristinati solo nel relativo scope. Lo storico delle emissioni
+editoriali viene unito senza azzerare i codici; una provenienza incompatibile
+blocca il ripristino. Al successo LeLe Manager
 ricostruisce la proiezione, invalida la similarità ed elimina un vecchio modello
 topic. Se l'aggiornamento derivato fallisce, la GUI dichiara esplicitamente il
 successo canonico e segnala che i dati derivati richiedono attenzione. Un
-artefatto, Markdown, candidati, decisioni sui duplicati o Vault selezionato
+artefatto, Markdown, candidati, decisioni sui duplicati, storico delle emissioni o Vault selezionato
 modificati rendono obsoleta l'anteprima e richiedono una nuova anteprima. In
 caso di errore canonico/editoriale viene tentato un rollback limitato e il
 risultato riporta se sia riuscito; non è una transazione filesystem globale.
@@ -622,6 +625,6 @@ Sistema contiene una **Zona pericolosa** visivamente separata per le operazioni 
 - **Elimina Vault dal disco** è disponibile soltanto per un Vault non attivo. Rifiuta symlink, nodi speciali e file regolari non Markdown invece di cancellare dati che LeLe Manager non può dimostrare di possedere. Dopo la rimozione della directory gestita vengono rimossi separatamente stato applicativo scoped e voce di registry, riportando con precisione eventuali successi parziali.
 - **Accorpa ed elimina sorgente** è un’operazione distruttiva separata successiva a #193. È consentita soltanto quando ogni LeLe sorgente può essere nuovamente provata nella destinazione esplicita con stesso stable ID e Markdown canonico identico byte per byte. Nessuna ricevuta di sessione o fingerprint semantico può autorizzare la cancellazione della sorgente.
 
-L’opzione **Crea snapshot di backup prima di continuare** riusa il formato snapshot mantenuto. Se selezionata, creazione e persistenza del backup devono riuscire prima della prima mutazione canonica distruttiva; un errore di backup blocca la cancellazione. Lo snapshot contiene Markdown canonico gestito e stato scoped di candidati/decisioni duplicati, non file estranei arbitrari.
+L’opzione **Crea snapshot di backup prima di continuare** riusa il formato snapshot mantenuto. Se selezionata, creazione e persistenza del backup devono riuscire prima della prima mutazione canonica distruttiva; un errore di backup blocca la cancellazione. Lo snapshot contiene Markdown canonico gestito e stato scoped di candidati/decisioni duplicati e storico delle emissioni inizializzato, non file estranei arbitrari.
 
 Gli esiti canonici e derivati sono riportati separatamente. Una cancellazione canonica parziale provoca, quando possibile, la riconciliazione sullo stato canonico realmente rimasto; un errore di cleanup derivato non altera l’esito canonico riportato. Nessuna azione della Zona pericolosa cambia il Vault attivo o prende implicitamente di mira un altro Vault registrato.

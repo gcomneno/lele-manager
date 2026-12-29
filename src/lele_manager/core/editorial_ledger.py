@@ -16,7 +16,7 @@ import unicodedata
 from uuid import UUID, uuid4
 
 from lele_manager.cli.import_from_dir import parse_markdown_with_frontmatter
-from lele_manager.core.editorial_code import normalize_editorial_code
+from lele_manager.core.editorial_code import editorial_metadata, normalize_editorial_code
 from lele_manager.core.vault_filesystem import assert_owned_path
 
 
@@ -210,6 +210,9 @@ class EditorialLedger:
             raise EditorialLedgerError("editorial ledger provenance unavailable; recover before issuance") from exc
 
     def reserve(self, topic: str, lesson_id: str) -> str:
+        return self.reserve_issuance(topic, lesson_id).code
+
+    def reserve_issuance(self, topic: str, lesson_id: str) -> Issuance:
         prefix = editorial_prefix(topic)
         try:
             with closing(self._connect()) as db, db:
@@ -224,9 +227,10 @@ class EditorialLedger:
                     raise EditorialLedgerError("editorial sequence exhausted")
                 code = f"{prefix}-{number:03d}"
                 normalize_editorial_code(code)
+                event = str(uuid4())
                 db.execute("INSERT INTO issuance VALUES (?, ?, ?, ?, ?)",
-                           (prefix, number, lesson_id, self.vault_id, str(uuid4())))
-            return code
+                           (prefix, number, lesson_id, self.vault_id, event))
+            return Issuance(code, lesson_id, self.vault_id, event)
         except sqlite3.Error as exc:
             raise EditorialLedgerError("editorial reservation failed; history was not reset") from exc
 
@@ -282,13 +286,13 @@ def validate_live_issuances(files: Mapping[str, bytes], history: Iterable[Issuan
             # Legacy snapshots explicitly preserve unreadable Markdown bytes.
             continue
         try:
-            code = normalize_editorial_code(frontmatter.get("editorial_code"))
+            code, event = editorial_metadata(frontmatter.get("editorial_code"), frontmatter.get("editorial_issuance"))
         except ValueError as exc:
             raise EditorialLedgerError("invalid canonical editorial code") from exc
         if code is None:
             continue
         record = records.get(code)
-        if record is None or record.lesson_id != frontmatter.get("id") or code in live:
+        if record is None or record.lesson_id != frontmatter.get("id") or record.event_id != event or code in live:
             raise EditorialLedgerError("canonical editorial code has missing, conflicting, or duplicate lineage")
         live[code] = record
     return live

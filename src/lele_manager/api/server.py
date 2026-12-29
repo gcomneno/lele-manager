@@ -395,6 +395,7 @@ class LessonCreate(LessonBase):
 class Lesson(LessonBase):
     id: str
     editorial_code: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    editorial_issuance: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class HybridSearchReasonResponse(BaseModel):
@@ -1450,6 +1451,7 @@ def load_lessons_df(context: ActiveVaultContext | None = None) -> pd.DataFrame:
         "date",
         "title",
         "editorial_code",
+        "editorial_issuance",
         "created_at",
         "reviewed_at",
         "review_interval_days",
@@ -2004,6 +2006,7 @@ def _row_to_search_result(row: Mapping[Any, Any]) -> LessonSearchResult:
         date=date_val,
         title=title_val,
         editorial_code=_to_optional_str(row.get("editorial_code")),
+        editorial_issuance=_to_optional_str(row.get("editorial_issuance")),
         reviewed_at=reviewed_at_val,
         review_interval_days=review_interval_days_val,
         lifecycle=lifecycle_val,
@@ -3717,6 +3720,7 @@ def _context_pack_lesson_response(
         date=snapshot.date,
         title=snapshot.title,
         editorial_code=snapshot.editorial_code,
+        editorial_issuance=snapshot.editorial_issuance,
         reviewed_at=snapshot.reviewed_at,
         review_interval_days=snapshot.review_interval_days,
         lifecycle=snapshot.lifecycle,
@@ -4184,6 +4188,7 @@ def get_lesson(lesson_id: str) -> LessonDetail:
         date=canonical_state.date,
         title=canonical_state.title,
         editorial_code=canonical_state.editorial_code,
+        editorial_issuance=canonical_state.editorial_issuance,
         reviewed_at=canonical_state.reviewed_at,
         review_interval_days=canonical_state.review_interval_days,
         lifecycle=canonical_state.lifecycle,
@@ -4306,6 +4311,7 @@ def _get_lesson_from_context(
         date=date_val,
         title=title_val,
         editorial_code=_to_optional_str(row.get("editorial_code")),
+        editorial_issuance=_to_optional_str(row.get("editorial_issuance")),
         reviewed_at=reviewed_at_val,
         review_interval_days=review_interval_days_val,
         lifecycle=lifecycle_val,
@@ -5206,6 +5212,7 @@ def _create_lesson_in_vault(
             )
             _validate_supersession_target(vault_dir, lesson_id, superseded_by)
             editorial_code = None
+            editorial_issuance = None
             # This existing seam is never exposed by production configuration.
             if context.vault_id != "test-override":
                 ledger = EditorialLedger(context.editorial_ledger_path, context.vault_id)
@@ -5220,7 +5227,8 @@ def _create_lesson_in_vault(
                     history = ledger.records()
                 validate_live_issuances(live_files, history)
                 ledger.ensure_initialized()
-                editorial_code = ledger.reserve(topic, lesson_id)
+                issuance = ledger.reserve_issuance(topic, lesson_id)
+                editorial_code, editorial_issuance = issuance.code, issuance.event_id
             rendered = render_lesson_markdown(
                 lesson_id=lesson_id,
                 body=payload.text,
@@ -5236,6 +5244,7 @@ def _create_lesson_in_vault(
                 reviewed_at=payload.reviewed_at,
                 review_interval_days=payload.review_interval_days,
                 editorial_code=editorial_code,
+                editorial_issuance=editorial_issuance,
             ).encode("utf-8")
             revision = canonical_fingerprint(rendered)
             owned_destination(vault_dir, relative_path)

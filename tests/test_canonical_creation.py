@@ -683,6 +683,7 @@ def test_automatic_editorial_code_is_distinct_from_title_id_and_non_reusing(cont
     first = client.post("/vault/lessons", json=payload(topic="github-spec-kit", title="Free editorial title"))
     assert first.status_code == 201, first.text
     assert first.json()["editorial_code"] == "GSK-001"
+    assert first.json()["editorial_issuance"]
     assert first.json()["title"] == "Free editorial title"
     first_id = first.json()["id"]
     detail = client.get(f"/lessons/{first_id}")
@@ -693,6 +694,7 @@ def test_automatic_editorial_code_is_distinct_from_title_id_and_non_reusing(cont
     assert second.status_code == 201, second.text
     assert second.json()["id"] == first_id
     assert second.json()["editorial_code"] == "GSK-002"
+    assert second.json()["editorial_issuance"] != first.json()["editorial_issuance"]
 
 
 def test_missing_initialized_ledger_blocks_direct_authoring(context: ActiveVaultContext) -> None:

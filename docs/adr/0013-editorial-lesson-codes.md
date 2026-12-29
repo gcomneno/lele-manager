@@ -12,7 +12,10 @@ code-less sources do not allocate codes. Qualification is tracked by #288.
 - Canonical technical lesson ID, canonical path and relationship targets remain
   unchanged. They are not editorial sequence numbers.
 - An optional canonical frontmatter field `editorial_code` is a backend-assigned,
-  immutable, human-facing label. It is not a primary key or a didactic ordering
+  immutable, human-facing label. The paired internal `editorial_issuance` UUID
+  identifies the exact issuance event, is not displayed as a user-facing code,
+  and is preserved on code-bearing Markdown and export. A code without matching
+  issuance identity is not proven. It is not a primary key or a didactic ordering
   attribute. `title` remains free descriptive text. The user need not prepend a code.
 - The initial prefix derives deterministically from the topic slug: for example,
   `github-spec-kit` produces `GSK-001`, `GSK-002`. Normalize ASCII letters to

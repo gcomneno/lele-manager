@@ -449,7 +449,8 @@ unless the legacy file override is intentionally required.
 Use **Vault** to create a portable snapshot for an explicitly selected
 registered Vault. **Create snapshot** downloads a versioned ZIP without
 switching the active Vault. It includes canonical Markdown, that Vault's
-candidate staging, and its duplicate-review decisions; it excludes the global
+candidate staging, its duplicate-review decisions, and initialized issuance
+history when present; it excludes the global
 registry, JSONL projection, similarity cache and topic model.
 
 To restore, choose a local ZIP and an explicitly registered target, then use
@@ -465,11 +466,13 @@ link-like members or unsafe source/target links.
 
 The destination retains its own registry UUID, display name, path and active
 status even for a snapshot made by another Vault. Its candidate and duplicate
-state is restored only into that destination scope. On success LeLe Manager
+state is restored only into that destination scope. Editorial issuance history
+is merged without rewinding codes; incompatible lineage blocks restoration.
+On success LeLe Manager
 rebuilds the projection, invalidates similarity data and removes an old topic
 model. If derived refresh fails, the UI explicitly reports canonical success
 and that derived data needs attention. A changed artifact, target Markdown,
-candidates, duplicate decisions or selected target makes the preview stale and
+candidates, duplicate decisions, issuance history or selected target makes the preview stale and
 requires a new preview. A failed canonical/editorial application attempts
 bounded rollback and reports whether recovery succeeded; this is not a
 filesystem-wide transaction.
@@ -587,6 +590,6 @@ System contains a visually separate **Danger zone** for destructive operations o
 - **Delete Vault from disk** is allowed only for an inactive Vault. It refuses symlinks, special nodes, and non-Markdown regular files rather than deleting data LeLe Manager cannot prove it owns. After the managed directory is removed, scoped application state and the registry entry are removed separately and partial failures are reported.
 - **Merge and delete source** is a separate destructive operation after #193. It is enabled only when every source lesson can be re-proved in the explicit destination with the same stable ID and byte-for-byte identical canonical Markdown. No session receipt or semantic fingerprint can authorize source deletion.
 
-The optional **Create snapshot backup before continuing** reuses the maintained Vault snapshot format. If selected, the snapshot must be created and persisted successfully before the first destructive canonical mutation; backup failure blocks deletion. Snapshot backup covers managed canonical Markdown plus scoped candidate and duplicate-review state, not arbitrary foreign files.
+The optional **Create snapshot backup before continuing** reuses the maintained Vault snapshot format. If selected, the snapshot must be created and persisted successfully before the first destructive canonical mutation; backup failure blocks deletion. Snapshot backup covers managed canonical Markdown plus scoped candidate and duplicate-review state and initialized issuance history, not arbitrary foreign files.
 
 Canonical and derived outcomes are reported independently. A partial canonical deletion triggers reconciliation to the actual remaining canonical state where possible; a derived cleanup failure never rewrites the reported canonical outcome. No danger-zone action switches the active Vault or targets another registered Vault implicitly.
