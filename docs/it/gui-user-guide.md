@@ -92,6 +92,9 @@ sidebar. Questa preferenza è conservata localmente come
 **Conoscenza**, **Acquisizione** e **Gestione**. Nascondere la sidebar non
 rimuove i controlli dell’header; quando la riapri, disclosure dei gruppi e
 destinazione corrente restano preservate.
+Fai clic sul titolo del gruppo (oppure usa Invio/Spazio) per chiuderlo anche
+quando la destinazione corrente è attiva. La pagina resta aperta; navigando
+verso una destinazione, il suo gruppo si riapre.
 
 Su desktop, trascina il bordo destro della sidebar per ridimensionarla tra
 220 e 400 pixel. Puoi anche raggiungere con Tab il separatore “Ridimensiona

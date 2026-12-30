@@ -88,6 +88,9 @@ This preference is stored locally as `lele-manager.sidebar-visible.v1` and is
 independent from the collapsible **Knowledge**, **Capture**, and **Manage**
 groups. Hiding the sidebar never removes the header controls; showing it again
 preserves group disclosure and the current navigation item.
+Click a group heading (or use Enter/Space) to collapse it, even when its
+current route is active. The page itself remains open; navigating to a route
+reveals its group again.
 
 On desktop, drag the sidebar's right boundary to resize it between 220 and
 400 pixels. You can also Tab to the “Resize navigation” separator and use

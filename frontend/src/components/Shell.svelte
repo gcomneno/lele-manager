@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, untrack } from 'svelte'
   import { Button } from 'giadaware-ui-components/studio'
   import { api } from '../lib/api'
   import { navigate, type Route } from '../lib/router'
@@ -303,18 +303,15 @@
   }
 
   function toggleNavigationGroup(groupId: NavigationGroupId) {
-    if (groupId === activeNavigationGroup()) {
-      expandActiveNavigationGroup()
-      return
-    }
-
     navigationGroupState[groupId] = !navigationGroupState[groupId]
     persistNavigationGroupState()
   }
 
   $effect(() => {
+    // Opening a destination reveals its group. A manual toggle must not
+    // retrigger this effect while the user stays on that destination.
     route.view
-    expandActiveNavigationGroup()
+    untrack(expandActiveNavigationGroup)
   })
 
 </script>

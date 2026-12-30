@@ -222,6 +222,7 @@
     style="--giu-form-status-padding: var(--space-2) var(--space-3)"
   />
 {:else if lesson}
+  <div class="detail-workspace">
   <div class="detail-layout">
     <Panel title={lesson.id} class="main-pane">
       {#snippet actions()}
@@ -521,6 +522,7 @@
       {/if}
     </div>
   </div>
+  </div>
 {/if}
 
 <DeleteLessonDialog
@@ -530,17 +532,26 @@
 />
 
 <style>
+  .detail-workspace { container-type: inline-size; min-width: 0; }
   .detail-layout {
     display: grid;
-    grid-template-columns: 1.4fr 0.8fr;
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+    gap: var(--space-4);
     align-items: start;
   }
 
+  .detail-layout :global(.main-pane), .detail-sidebar { min-width: 0; }
   .detail-sidebar {
     display: grid;
-    gap: 16px;
+    gap: var(--space-4);
+    overflow-wrap: anywhere;
   }
+
+  /* Give the lesson more room, but keep prose comfortable to read. Code,
+     tables and other wide content may use the full available panel width. */
+  .markdown-body { min-width: 0; overflow-wrap: anywhere; }
+  .markdown-body :global(p), .markdown-body :global(li), .markdown-body :global(blockquote) { max-inline-size: 90ch; }
+  .markdown-body :global(img) { max-inline-size: 100%; height: auto; }
 
   :global(.main-pane .giu-panel__title) {
     overflow-wrap: anywhere;
@@ -707,7 +718,7 @@
     outline-offset: 2px;
   }
 
-  @media (max-width: 900px) {
+  @container (max-width: 820px) {
     .detail-layout {
       grid-template-columns: 1fr;
     }
