@@ -1151,6 +1151,9 @@
     gap: var(--space-4);
   }
 
+  .meta-grid.disclosure-content { max-inline-size: 64rem; }
+  .supersession-field { max-inline-size: 64rem; }
+
   label, .metadata-field {
     display: grid;
     align-content: start;

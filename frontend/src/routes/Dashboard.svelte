@@ -253,7 +253,7 @@
       aria-label={$messages.dashboardSummary}
     >
       <div class="summary-card">
-        <Surface>
+        <Surface class="dashboard-metric">
         <span class="label">
           {$messages.dashboardVault}
         </span>
@@ -275,7 +275,7 @@
 
       <div class="summary-card">
 
-        <Surface>
+        <Surface class="dashboard-metric">
         <span class="label">
           {$messages.dashboardProjection}
         </span>
@@ -290,7 +290,7 @@
 
       <div class="summary-card">
 
-        <Surface>
+        <Surface class="dashboard-metric">
         <span class="label">
           {$messages.dashboardModel}
         </span>
@@ -305,7 +305,7 @@
 
       <div class="summary-card">
 
-        <Surface>
+        <Surface class="dashboard-metric">
         <span class="label">
           {$messages.dashboardApi}
         </span>
@@ -342,28 +342,28 @@
 
         <div class="knowledge-grid">
           <div class="summary-card">
-            <Surface>
+            <Surface class="dashboard-metric">
             <span class="label">LeLe</span>
-            <strong>{summary.stats.n_lessons}</strong>
+            <strong class="metric-number">{summary.stats.n_lessons}</strong>
           </Surface>
           </div>
 
           <div class="summary-card">
 
-            <Surface>
+            <Surface class="dashboard-metric">
             <span class="label">Topic</span>
-            <strong>{summary.stats.n_topics}</strong>
+            <strong class="metric-number">{summary.stats.n_topics}</strong>
           </Surface>
 
           </div>
 
           <div class="summary-card">
 
-            <Surface>
+            <Surface class="dashboard-metric">
             <span class="label">
               {$messages.statsUniqueTags}
             </span>
-            <strong>{summary.stats.n_unique_tags}</strong>
+            <strong class="metric-number">{summary.stats.n_unique_tags}</strong>
           </Surface>
 
           </div>
@@ -399,11 +399,11 @@
 
         <div class="knowledge-grid">
           <div class="summary-card">
-            <Surface>
+            <Surface class="dashboard-metric">
               <span class="label">
                 {$messages.dashboardReviewNeeded}
               </span>
-              <strong>{summary.freshness.review_needed}</strong>
+              <strong class="metric-number">{summary.freshness.review_needed}</strong>
               <span class="meta">
                 {formatMessage(
                   $messages.dashboardFreshnessAsOf,
@@ -443,21 +443,21 @@
 
         <div class="candidate-grid">
           <div class="summary-card">
-            <Surface>
+            <Surface class="dashboard-metric">
             <span class="label">
               {$messages.dashboardCandidateStaged}
             </span>
-            <strong>{summary.candidates.staged}</strong>
+            <strong class="metric-number">{summary.candidates.staged}</strong>
           </Surface>
           </div>
 
           <div class="summary-card">
 
-            <Surface>
+            <Surface class="dashboard-metric">
             <span class="label">
               {$messages.dashboardCandidateReview}
             </span>
-            <strong>{summary.candidates.in_review}</strong>
+            <strong class="metric-number">{summary.candidates.in_review}</strong>
           </Surface>
 
           </div>
@@ -468,6 +468,8 @@
 </Panel>
 
 <style>
+  :global(.dashboard.giu-panel) { max-inline-size: 80rem; margin-inline: auto; }
+
   .dashboard-intro,
   .ownership-note,
   .readiness p {
@@ -481,8 +483,8 @@
 
   .readiness {
     display: grid;
-    gap: 10px;
-    margin-bottom: 16px;
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
   }
 
   .readiness p {
@@ -522,76 +524,49 @@
     margin-top: 2px;
   }
 
-  .summary-grid,
-  .knowledge-grid,
-  .candidate-grid {
+  .readiness, .summary-grid, .knowledge-summary, .freshness-summary, .candidate-summary {
+    max-inline-size: 80rem;
+  }
+
+  .summary-grid, .knowledge-grid, .candidate-grid {
     display: grid;
-    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
   }
 
-  .summary-grid {
-    grid-template-columns: repeat(
-      4,
-      minmax(0, 1fr)
-    );
-    margin-bottom: 22px;
-  }
-
-  .knowledge-grid {
-    grid-template-columns: repeat(
-      3,
-      minmax(0, 1fr)
-    );
-  }
-
-  .candidate-grid {
-    grid-template-columns: repeat(
-      2,
-      minmax(0, 1fr)
-    );
-  }
-
-  .summary-card {
+  .summary-card { min-width: 0; }
+  .summary-card :global(.dashboard-metric) {
     display: grid;
-    gap: 4px;
+    align-content: start;
+    gap: var(--space-1);
     min-width: 0;
+    height: 100%;
+    overflow-wrap: anywhere;
   }
+  .summary-card strong { font-size: var(--font-size-base); }
+  .summary-card .metric-number { font-size: var(--font-size-xl); line-height: var(--line-height-tight); font-variant-numeric: tabular-nums; }
+  .label { color: var(--muted); font-size: var(--font-size-sm); }
 
-  .summary-card strong {
-    font-size: 1.05rem;
-  }
-
-  .label {
-    color: var(--muted);
-    font-size: 0.8rem;
-  }
-
-  .knowledge-summary,
-  .candidate-summary {
+  .knowledge-summary, .freshness-summary, .candidate-summary {
     display: grid;
-    gap: 12px;
-    margin-top: 22px;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border);
   }
 
   .section-heading {
     display: flex;
-    align-items: end;
+    align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: var(--space-3);
   }
-
-  .section-heading h2,
-  .section-heading p {
-    margin: 0;
-  }
-
-  .section-heading h2 {
-    margin-bottom: 3px;
-    font-size: 1rem;
-  }
+  .section-heading > div { min-width: 0; }
+  .section-heading h2, .section-heading p { margin: 0; }
+  .section-heading h2 { margin-bottom: var(--space-1); font-size: var(--font-size-lg); }
 
   @media (max-width: 900px) {
-    .summary-grid {
+    .summary-grid, .knowledge-grid, .candidate-grid {
       grid-template-columns: repeat(
         2,
         minmax(0, 1fr)

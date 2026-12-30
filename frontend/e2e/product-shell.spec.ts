@@ -97,7 +97,7 @@ test.describe('product shell hierarchy', () => {
     await expect(knowledgeLinks).toBeVisible()
   })
 
-  test('opens the active group for deep links and prevents hiding the current route', async ({ page }) => {
+  test('opens the active group for deep links and respects manual collapse of the current route', async ({ page }) => {
     await page.addInitScript((key) => window.localStorage.setItem(key, JSON.stringify({
       knowledge: true,
       capture: true,
@@ -114,8 +114,13 @@ test.describe('product shell hierarchy', () => {
     await expect(navigation.locator('a[aria-current="page"]')).toHaveCount(1)
 
     await manage.click()
+    await expect(manage).toHaveAttribute('aria-expanded', 'false')
+    await expect(diagnostics).toBeHidden()
+    await expect(page).toHaveURL(/#\/settings$/)
+    await manage.focus()
+    await page.keyboard.press('Space')
     await expect(manage).toHaveAttribute('aria-expanded', 'true')
-    await expect(diagnostics).toBeVisible()
+    await expect(diagnostics).toHaveAttribute('aria-current', 'page')
   })
 
   test('opens a newly active group without changing unrelated preferences', async ({ page }) => {
