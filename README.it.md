@@ -84,9 +84,6 @@ per il proprio sistema operativo, estrarlo e avviare **LeLe-Manager**. I
 pacchetti nativi per Linux, macOS e Windows sono autosufficienti: non richiedono
 Python, Node.js, npm, un ambiente virtuale o un checkout del repository.
 
-I pacchetti nativi della v1.14.0 sono limitati a Linux x86_64 e Windows x86_64.
-macOS non è distribuito in questa versione. Le versioni precedenti restano invariate.
-
 Al primo avvio LeLe Manager prepara fuori dalla directory di installazione le
 directory applicative locali e il vault Markdown predefinito, avvia
 l'applicazione FastAPI locale, attende che sia pronta e apre `/app/` nel browser

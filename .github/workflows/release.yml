@@ -10,21 +10,6 @@ permissions:
   contents: read
 
 jobs:
-  release-plan:
-    name: Resolve native release platforms
-    runs-on: ubuntu-latest
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: "3.12"
-      - name: Resolve version-specific distribution scope
-        id: plan
-        run: python scripts/release-platforms.py plan
-
   build:
     name: Build sdist and wheel
     runs-on: ubuntu-latest
@@ -58,10 +43,16 @@ jobs:
       contents: read
       id-token: write
       attestations: write
-    needs: release-plan
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.release-plan.outputs.matrix) }}
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: Linux
+          - os: macos-latest
+            platform: macOS
+          - os: windows-latest
+            platform: Windows
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -112,18 +103,11 @@ jobs:
     if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
     name: Publish GitHub Release
     needs:
-      - release-plan
-      - build
       - native-packages
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - name: Set up Python
-        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: "3.12"
       - name: Download native packages
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -132,20 +116,27 @@ jobs:
           merge-multiple: true
 
       - name: Verify native assets
-        run: python scripts/release-platforms.py verify --directory release-assets
+        shell: bash
+        run: |
+          shopt -s nullglob
+          version="${GITHUB_REF_NAME#v}"
+          assets=(release-assets/LeLe-Manager-v"${version}"-*)
+          if (( ${#assets[@]} != 3 )); then
+            printf 'Expected 3 native assets for %s, found %d\n' \
+              "${GITHUB_REF_NAME}" "${#assets[@]}"
+            printf '%s\n' "${assets[@]}"
+            false
+          fi
+          printf 'Native release assets for %s:\n' "${GITHUB_REF_NAME}"
+          printf '  %s\n' "${assets[@]}"
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes=()
-          if [[ "${GITHUB_REF_NAME}" == "v1.14.0" ]]; then
-            notes=(--notes "Native packages for this version: Linux x86_64 and Windows x86_64 only. macOS is not distributed in v1.14.0. Actual first-launch desktop qualification on macOS and Windows remains deferred.")
-          fi
           gh release create "${GITHUB_REF_NAME}" \
-            release-assets/* \
+            release-assets/LeLe-Manager-v"${GITHUB_REF_NAME#v}"-* \
             --repo "${GITHUB_REPOSITORY}" \
             --verify-tag \
             --generate-notes \
-            "${notes[@]}" \
             --title "LeLe Manager ${GITHUB_REF_NAME}"

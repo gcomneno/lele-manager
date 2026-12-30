@@ -33,9 +33,6 @@ produce a historical native release.
 
 GitHub Actions builds native packages independently on Linux, macOS and
 Windows.
-The version-specific release plan in `scripts/release-platforms.py` selects
-Linux x86_64 and Windows x86_64 only for v1.14.0; other versions retain the
-three-platform default. Every selected platform must pass the same gates.
 
 Most locked dependency versions are shared across those platforms.
 PyInstaller also has platform-specific dependencies, which remain explicitly

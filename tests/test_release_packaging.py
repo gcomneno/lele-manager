@@ -1,11 +1,9 @@
-import json
 import re
 import runpy
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-import pytest
 import yaml
 
 
@@ -133,78 +131,10 @@ def test_tag_release_publishes_exact_native_version_assets() -> None:
     )
     assert "pattern: lele-manager-*" in release
     assert "merge-multiple: true" in release
-    assert "scripts/release-platforms.py plan" in release
-    assert "scripts/release-platforms.py verify --directory release-assets" in release
-    assert "release-assets/*" in release
-    workflow = yaml.safe_load(release)["jobs"]
-    assert workflow["native-packages"]["needs"] == "release-plan"
-    assert workflow["native-packages"]["strategy"]["matrix"] == (
-        "${{ fromJSON(needs.release-plan.outputs.matrix) }}"
-    )
-    assert set(workflow["github-release"]["needs"]) == {
-        "release-plan", "build", "native-packages"
-    }
-    assert "macOS is not distributed in v1.14.0" in release
+    assert 'version="${GITHUB_REF_NAME#v}"' in release
+    assert 'LeLe-Manager-v"${version}"-*' in release
     assert 'gh release create "${GITHUB_REF_NAME}"' in release
     assert "--verify-tag" in release
-
-def release_platforms_script() -> dict[str, Any]:
-    return runpy.run_path(str(ROOT / "scripts" / "release-platforms.py"))
-
-
-def test_release_platform_scope_is_version_specific() -> None:
-    plan = release_platforms_script()["release_plan"]
-    matrix, assets = plan("1.14.0")
-    assert matrix == [
-        {"os": "ubuntu-latest", "platform": "Linux"},
-        {"os": "windows-latest", "platform": "Windows"},
-    ]
-    assert assets == [
-        "LeLe-Manager-v1.14.0-Linux-x86_64.tar.gz",
-        "LeLe-Manager-v1.14.0-Windows-x86_64.zip",
-    ]
-    for version in ("1.13.0", "1.14.1", "1.15.0"):
-        matrix, assets = plan(version)
-        assert [x["platform"] for x in matrix] == ["Linux", "macOS", "Windows"]
-        assert f"LeLe-Manager-v{version}-macOS-arm64.zip" in assets
-
-
-def test_release_plan_cli_and_tag_guard(monkeypatch, tmp_path: Path) -> None:
-    script = release_platforms_script()
-    output = tmp_path / "output"
-    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
-    monkeypatch.setenv("GITHUB_REF_TYPE", "branch")
-    monkeypatch.setenv("GITHUB_REF_NAME", "release/v1.14.0-qualification")
-    monkeypatch.setattr("sys.argv", ["release-platforms.py", "plan"])
-    script["main"]()
-    result = json.loads(output.read_text().split("=", 1)[1])
-    version = tomllib.loads(read("pyproject.toml"))["project"]["version"]
-    matrix, _ = script["release_plan"](version)
-    assert result == {"include": matrix}
-    monkeypatch.setenv("GITHUB_REF_TYPE", "tag")
-    monkeypatch.setenv("GITHUB_REF_NAME", "v0.0.0")
-    with pytest.raises(SystemExit, match="Tag/package version mismatch"):
-        script["main"]()
-
-
-def test_native_asset_set_rejects_missing_extra_and_empty(tmp_path: Path) -> None:
-    script = release_platforms_script()
-    _, assets = script["release_plan"]("1.14.0")
-    verify = script["verify_assets"]
-    (tmp_path / assets[0]).write_bytes(b"first")
-    with pytest.raises(ValueError, match="asset set mismatch"):
-        verify(tmp_path, assets)
-    (tmp_path / assets[1]).write_bytes(b"second")
-    verify(tmp_path, assets)
-    extra = tmp_path / "LeLe-Manager-v1.14.0-macOS-arm64.zip"
-    extra.write_bytes(b"extra")
-    with pytest.raises(ValueError, match="asset set mismatch"):
-        verify(tmp_path, assets)
-    extra.unlink()
-    (tmp_path / assets[1]).write_bytes(b"")
-    with pytest.raises(ValueError, match="Invalid native asset"):
-        verify(tmp_path, assets)
-
 
 def test_native_release_is_smoked_before_upload() -> None:
     release = Path(".github/workflows/release.yml").read_text(encoding="utf-8")

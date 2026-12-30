@@ -14,9 +14,7 @@ The format is based on **Keep a Changelog**.
 ## [1.14.0] - Unpublished
 
 Release candidate prepared from integrated main commit `3221005`.
-Native packages for this version are limited to Linux x86_64 and Windows
-x86_64. macOS is not distributed in v1.14.0; earlier releases are unchanged.
-Actual desktop first-launch qualification on macOS and Windows is explicitly
+Native desktop first-launch qualification on macOS and Windows is explicitly
 deferred; automated native smoke does not substitute for these observations.
 Publication remains subject to successful technical qualification.
 

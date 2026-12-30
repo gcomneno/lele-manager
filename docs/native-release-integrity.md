@@ -74,11 +74,6 @@ attestations: write
 
 The GitHub Release publication job does not receive attestation or OIDC write
 permissions.
-The version-specific platform plan is authoritative for the expected native
-asset names. Publication rejects missing, extra, empty or non-regular assets.
-For v1.14.0 the plan includes Linux x86_64 and Windows x86_64 only; there is no
-macOS archive in that version. The other versions retain the existing
-three-platform default, and all selected packages retain the provenance gates.
 
 ## User verification
 
