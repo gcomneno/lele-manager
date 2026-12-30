@@ -46,6 +46,21 @@ http://127.0.0.1:8000/app/
 Usare `scripts/lele-api-refresh.sh` quando occorre prima importare il vault
 Markdown e riaddestrare il modello topic.
 
+### Vault monotematici e modello di ricerca
+
+Un Vault con un solo topic è valido: non occorre inventare altre categorie.
+L’header, la Dashboard e la Diagnostica distinguono classificatore non
+necessario, dati insufficienti, artefatto mancante, artefatto presente ma non
+ancora verificato e artefatto illeggibile o incompatibile rilevato durante l’uso.
+Esplora in modalità lessicale, metadati, scrittura e revisione dei duplicati
+esatti restano disponibili senza classificatore addestrato. Similarità e
+quasi-duplicati usano la pipeline di feature addestrata e possono non essere
+disponibili. «Aggiorna tutto» nel Sistema importa normalmente e segnala che
+il training è stato saltato quando i dati sono vuoti o monotematici. Il training
+esplicito richiede almeno due classi topic valide. Nel checkout di sviluppo
+monotematico, importare senza training e usare `scripts/lele-api-dev.sh`;
+lo script shell di refresh storico richiede il training.
+
 ## Lingua della GUI
 
 LeLe Manager parte in **inglese** quando non è memorizzata una scelta esplicita

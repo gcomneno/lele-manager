@@ -12,6 +12,7 @@ export class UserInputError extends Error {
 export function isSimilarityModelUnavailable(error: unknown): boolean {
   return error instanceof ApiError && error.status === 503 && (
     error.code === 'model_unavailable'
+    || error.code === 'model_invalid'
     || error.detail === 'Modello di topic non disponibile. Allena prima il modello con /train/topic.'
   )
 }
@@ -20,6 +21,7 @@ export function isSimilarityModelUnavailable(error: unknown): boolean {
 export function presentError(error: unknown, messages: Messages, fallback?: string): string {
   if (error instanceof UserInputError) return messages[error.key]
   if (!(error instanceof ApiError)) return fallback ?? messages.userErrorUnconfirmed
+  if (error.code === 'model_invalid') return messages.userErrorModelInvalid
   if (isSimilarityModelUnavailable(error)) return messages.userErrorModelUnavailable
 
   switch (error.code) {

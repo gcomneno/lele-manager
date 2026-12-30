@@ -236,10 +236,15 @@ export interface SimilarResponse {
   meta?: SimilarMeta | null;
 }
 
+export type TopicTrainingState = "not-needed" | "not-trainable" | "trainable" | "unknown";
+export type TopicModelState = "not-needed" | "not-trainable" | "missing" | "present" | "ready" | "invalid" | "unknown";
+
 export interface HealthResponse {
   status: string;
   has_data: boolean;
   has_model: boolean;
+  topic_training_state?: TopicTrainingState;
+  topic_model_state?: TopicModelState;
 }
 
 export interface RuntimeInfoResponse {
@@ -266,6 +271,7 @@ export interface DashboardSummaryResponse {
   vault_markdown_files: number | null;
   projection_exists: boolean;
   model_exists: boolean;
+  topic_model_state?: TopicModelState;
   stats: StatsSummaryResponse | null;
   freshness: DashboardFreshnessSummary | null;
   candidates: DashboardCandidateSummary | null;
@@ -627,6 +633,7 @@ export interface BulkLessonDeleteResponse {
 export interface OpsRefreshResponse {
   import_result: VaultImportResponse;
   train_result?: TrainResponse | null;
+  training_skipped?: "not-needed" | "not-trainable" | null;
 }
 
 export interface TagCount {

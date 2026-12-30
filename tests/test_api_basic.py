@@ -364,6 +364,7 @@ def test_dashboard_summary_is_bounded_and_read_only(
         "vault_markdown_files": None,
         "projection_exists": False,
         "model_exists": False,
+        "topic_model_state": "not-trainable",
         "stats": None,
         "freshness": None,
         "candidates": {
@@ -408,6 +409,8 @@ def test_settings_runtime_is_bounded_side_effect_free_and_version_aligned(
         "status": "ok",
         "has_data": False,
         "has_model": False,
+        "topic_training_state": "not-trainable",
+        "topic_model_state": "not-trainable",
     }
 
     by_key = {item["key"]: item for item in payload["paths"]}
