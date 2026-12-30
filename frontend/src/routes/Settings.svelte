@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modelStateText } from '../lib/topicModelState'
   import { presentError } from '../lib/userErrors'
   import { onMount } from 'svelte'
   import { FormStatus } from 'giadaware-ui-components'
@@ -162,7 +163,7 @@
       </Surface>
       <Surface>
         <span class="label">{$messages.settingsSearchModel}</span>
-        <strong>{runtime.health.has_model ? $messages.settingsReady : $messages.settingsNotAvailable}</strong>
+        <strong>{modelStateText(runtime.health.topic_model_state, $messages, runtime.health.has_model ? $messages.settingsReady : $messages.settingsNotAvailable)}</strong>
       </Surface>
       </div>
     </section>

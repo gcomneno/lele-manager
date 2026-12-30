@@ -3,6 +3,7 @@ import type { Messages } from "./en";
 export const it = {
   // Safe, actionable messages for ordinary GUI error feedback.
   userErrorServiceUnavailable: "Un servizio necessario non è disponibile. Controlla lo stato attuale e la Diagnostica prima di riprovare.",
+  userErrorModelInvalid: "Il modello di ricerca è illeggibile o incompatibile. Ricerca lessicale e revisione dei duplicati esatti restano disponibili.",
   userErrorModelUnavailable: "Il modello di somiglianza non è disponibile. Aggiornalo da Sistema o continua senza somiglianze.",
   userErrorUnconfirmed: "Non è stato possibile confermare l’operazione. Controlla lo stato attuale e la Diagnostica prima di riprovare.",
   userErrorInvalidInput: "Alcuni valori non sono validi. Controlla i campi obbligatori e i valori consentiti, poi riprova.",
@@ -660,6 +661,16 @@ export const it = {
   healthModel: "modello",
   healthOk: "ok",
   healthMissing: "mancante",
+  healthModelNotNeeded: "classificatore non necessario (un topic)",
+  healthModelNotTrainable: "dati insufficienti per il training",
+  healthModelPresent: "presente (non ancora verificato)",
+  healthModelInvalid: "illeggibile o incompatibile",
+  healthModelUnknown: "dati di training non disponibili",
+  dashboardTrainingNotReadyTitle: "Workspace pronto; requisiti di training non soddisfatti",
+  dashboardTrainingNotReadyDescription: "Il workspace è utilizzabile. Non ci sono dati validi sufficienti per addestrare il modello dei topic.",
+  dashboardSingleTopicTitle: "Workspace pronto senza classificatore dei topic",
+  dashboardSingleTopicDescription: "Un Vault monotematico è valido. Ricerca lessicale e scrittura sono disponibili; la similarità che dipende dal modello non è disponibile senza un modello addestrato.",
+  opsTrainingSkipped: "Importazione completata; training dei topic saltato: {reason}.",
   healthLoading: "stato…",
 
   commonYes: "Sì",
