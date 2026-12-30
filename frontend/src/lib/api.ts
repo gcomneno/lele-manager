@@ -47,6 +47,16 @@ export interface FreshnessAssessment {
   reasons: FreshnessReason[];
 }
 
+export interface LessonReferenceOption {
+  id: string;
+  title?: string | null;
+  topic?: string | null;
+  editorial_code?: string | null;
+  date?: string | null;
+  source?: string | null;
+  preview?: string;
+}
+
 export interface LessonDetail extends Lesson {
   relationships: LessonRelationships;
   incoming_relationships: LessonRelationships;
@@ -1047,6 +1057,13 @@ export const api = {
     lifecycleIn?.forEach((state) => params.append("lifecycle", state));
     return request<Lesson[]>(`/lessons?${params.toString()}`);
   },
+
+  lessonReferences: (body: { q?: string; ids?: string[]; exclude_ids?: string[]; limit?: number }) =>
+    request<LessonReferenceOption[]>("/lesson-references", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
 
   searchLessons: (body: LessonSearchRequest) =>
     request<LessonSearchResult[]>("/lessons/search", {

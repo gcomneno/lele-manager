@@ -398,6 +398,25 @@ class Lesson(LessonBase):
     editorial_issuance: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
+class LessonReferenceOption(BaseModel):
+    """Compact human-facing display metadata; identity stays canonical."""
+
+    id: str
+    title: str | None = None
+    topic: str | None = None
+    editorial_code: str | None = None
+    date: str | None = None
+    source: str | None = None
+    preview: str = ""
+
+
+class LessonReferenceRequest(BaseModel):
+    q: str = Field(default="", max_length=500)
+    ids: list[str] | None = Field(default=None, max_length=50)
+    exclude_ids: list[str] = Field(default_factory=list)
+    limit: int = Field(default=20, ge=1, le=50)
+
+
 class HybridSearchReasonResponse(BaseModel):
     code: str
     value: str | float | int | None = None
@@ -2997,6 +3016,42 @@ def list_lessons(
     results: List[LessonSearchResult] = [_row_to_search_result(row) for row in records]
 
     return results
+
+
+@app.post("/lesson-references", response_model=list[LessonReferenceOption])
+def lesson_references(body: LessonReferenceRequest) -> list[LessonReferenceOption]:
+    """Lexical metadata lookup for authoring references, independent of ML."""
+    df = load_lessons_df()
+    if df.empty:
+        return []
+    # Never present an ambiguous projected identity as selectable.
+    unique = df.loc[~df["id"].duplicated(keep=False)]
+    excluded = set(body.exclude_ids)
+    requested = set(body.ids) if body.ids is not None else None
+    query = body.q.strip().casefold()
+    ranked: list[tuple[int, str, str, LessonReferenceOption]] = []
+    for row in unique.to_dict(orient="records"):
+        lesson_id = _to_optional_str(row.get("id"))
+        if not lesson_id or lesson_id in excluded:
+            continue
+        if requested is not None and lesson_id not in requested:
+            continue
+        title = _to_optional_str(row.get("title"))
+        topic = _to_optional_str(row.get("topic"))
+        code = _to_optional_str(row.get("editorial_code"))
+        fields = tuple((value or "").casefold() for value in (title, topic, code, lesson_id))
+        if query and not any(query in value for value in fields):
+            continue
+        tier = 0 if query in fields and query else 1 if any(value.startswith(query) for value in fields) else 2
+        preview = " ".join((_to_optional_str(row.get("text")) or "").split())[:120]
+        option = LessonReferenceOption(
+            id=lesson_id, title=title, topic=topic, editorial_code=code,
+            date=_projection_freshness_date(row.get("date")),
+            source=_to_optional_str(row.get("source")), preview=preview,
+        )
+        ranked.append((tier, (title or "").casefold(), lesson_id, option))
+    ranked.sort(key=lambda result: result[:3])
+    return [result[3] for result in ranked[:body.limit]]
 
 
 @app.post("/lessons/search", response_model=List[LessonSearchResult])

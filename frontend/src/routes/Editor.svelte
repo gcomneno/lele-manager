@@ -26,6 +26,7 @@
   import { setLessonDeletionNotice } from '../lib/lessonDeletionNotice'
   import SimilarPanel from '../components/SimilarPanel.svelte'
   import DeleteLessonDialog from '../components/DeleteLessonDialog.svelte'
+  import LessonReferencePicker from '../components/LessonReferencePicker.svelte'
 
   interface Props {
     id?: string
@@ -79,13 +80,7 @@
   ]
 
   let relationships = $state<LessonRelationships>({})
-  let relationshipDrafts = $state<Record<LessonRelationshipType, string>>({
-    'derives-from': '',
-    corrects: '',
-    extends: '',
-    contradicts: '',
-    'see-also': '',
-  })
+
 
   let body = $state('')
   let lessonId = $state('')
@@ -236,21 +231,11 @@
     }
   }
 
-  function addRelationship(type: LessonRelationshipType) {
-    const target = relationshipDrafts[type].trim()
-    if (!target) return
-
+  function addRelationship(type: LessonRelationshipType, target: string) {
+    if (!target || target === lessonId) return
     const current = relationships[type] ?? []
     if (!current.includes(target)) {
-      relationships = {
-        ...relationships,
-        [type]: [...current, target],
-      }
-    }
-
-    relationshipDrafts = {
-      ...relationshipDrafts,
-      [type]: '',
+      relationships = { ...relationships, [type]: [...current, target] }
     }
   }
 
@@ -941,12 +926,16 @@
       </div>
       <div class="metadata-field supersession-field">
           <label for="editor-superseded-by"><FieldLabel label={$messages.editorSupersededBy} /></label>
-          <input
-            id="editor-superseded-by"
-            aria-describedby="editor-superseded-by-help"
-            bind:value={supersededBy}
-            placeholder={$messages.editorSupersededByPlaceholder}
-            autocomplete="off"
+          <LessonReferencePicker
+            inputId="editor-superseded-by"
+            label={$messages.editorSupersededBy}
+            describedBy="editor-superseded-by-help"
+            selectedIds={supersededBy ? [supersededBy] : []}
+            currentId={lessonId || id}
+            multiple={false}
+            onselect={(target) => supersededBy = target}
+            onremove={() => supersededBy = ''}
+            removeLabel={$messages.editorReferenceRemove}
           />
           <span id="editor-superseded-by-help" class="field-help">
             {$messages.editorSupersededByHelp}
@@ -972,46 +961,15 @@
             <FieldLabel label={relationshipLabel(relationshipType)} />
 
             <div class="relationship-input">
-              {#each relationships[relationshipType] ?? [] as targetId (targetId)}
-                <span class="tag-chip">
-                  {targetId}
-                  <button
-                    type="button"
-                    aria-label={`${$messages.editorRemoveRelationship}: ${relationshipLabel(relationshipType)} ${targetId}`}
-                    onclick={() => removeRelationship(
-                      relationshipType,
-                      targetId,
-                    )}
-                  >×</button>
-                </span>
-              {/each}
-
-              <input
-                value={relationshipDrafts[relationshipType]}
-                aria-label={`${relationshipLabel(relationshipType)} — ${$messages.editorRelationshipTarget}`}
-                placeholder={$messages.editorRelationshipTargetPlaceholder}
-                autocomplete="off"
-                oninput={(event) => {
-                  relationshipDrafts = {
-                    ...relationshipDrafts,
-                    [relationshipType]: event.currentTarget.value,
-                  }
-                }}
-                onkeydown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault()
-                    addRelationship(relationshipType)
-                  }
-                }}
+              <LessonReferencePicker
+                inputId={`editor-reference-${relationshipType}`}
+                label={`${relationshipLabel(relationshipType)} — ${$messages.editorRelationshipTarget}`}
+                selectedIds={relationships[relationshipType] ?? []}
+                currentId={lessonId || id}
+                onselect={(target) => addRelationship(relationshipType, target)}
+                onremove={(target) => removeRelationship(relationshipType, target)}
+                removeLabel={`${$messages.editorRemoveRelationship}: ${relationshipLabel(relationshipType)}`}
               />
-
-              <button
-                type="button"
-                class="add-tag"
-                onclick={() => addRelationship(relationshipType)}
-              >
-                {$messages.editorAddRelationship}
-              </button>
             </div>
           </div>
         {/each}
@@ -1175,7 +1133,6 @@
   label, .tag-input, .relationship-input { min-width: 0; }
   input, select, textarea { min-width: 0; max-width: 100%; }
   .tag-chip { max-width: 100%; overflow-wrap: anywhere; }
-  .relationship-input input { min-width: 0; }
   summary { padding-block: var(--space-2); }
 
   .editor-layout :global(:focus-visible) {
@@ -1264,10 +1221,6 @@
     align-items: center;
   }
 
-  .relationship-input input {
-    flex: 1 1 240px;
-    width: auto;
-  }
   .tag-chip { display: inline-flex; align-items: center; gap: var(--space-1); border-radius: var(--radius-pill); background: var(--color-surface-subtle); padding: var(--space-1) var(--space-2); color: var(--text); }
   .tag-chip button, .add-tag, .topic-suggestion button { border: 0; border-radius: 6px; background: var(--color-brand-700); color: white; cursor: pointer; padding: 3px 7px; }
   .tag-chip button { min-width: var(--space-6); min-height: var(--space-6); flex-shrink: 0; padding: 0 var(--space-1); }

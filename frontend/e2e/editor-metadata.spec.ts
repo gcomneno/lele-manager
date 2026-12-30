@@ -8,6 +8,16 @@ const options = {
 
 async function mockOptions(page: Page) {
   await page.route('**/editor/metadata-options', route => route.fulfill({ json: options }))
+  await page.route('**/lesson-references', route => {
+    const request = route.request().postDataJSON() as { q?: string; ids?: string[]; exclude_ids?: string[] }
+    const references = [
+      { id: 'legacy/replacement', title: 'Replacement lesson', topic: 'legacy' },
+      { id: 'knowledge/base', title: 'Base lesson', topic: 'knowledge' },
+      { id: 'knowledge/related', title: 'Related lesson', topic: 'knowledge' },
+      { id: 'knowledge/correction', title: 'Correction lesson', topic: 'knowledge' },
+    ]
+    return route.fulfill({ json: references.filter(item => (!request.ids || request.ids.includes(item.id)) && !request.exclude_ids?.includes(item.id) && (!request.q || [item.id, item.title, item.topic].some(value => value.toLowerCase().includes(request.q!.toLowerCase())))) })
+  })
 }
 
 async function openAdvancedMetadata(page: Page) {
@@ -299,7 +309,7 @@ test('edit mode hydrates lifecycle and can explicitly clear lifecycle metadata',
 
   await openAdvancedMetadata(page)
   await expect(page.getByLabel('Lifecycle')).toHaveValue('deprecated')
-  await expect(page.getByLabel('Superseded by')).toHaveValue('legacy/replacement')
+  await expect(page.getByTestId('editor-superseded-by-selected')).toContainText('Replacement lesson')
   expect(writes).toHaveLength(0)
 
   await page.getByRole('button', { name: 'Save to vault' }).click()
@@ -323,9 +333,9 @@ test('edit mode hydrates lifecycle and can explicitly clear lifecycle metadata',
   )
   await openAdvancedMetadata(page)
   await expect(page.getByLabel('Lifecycle')).toHaveValue('deprecated')
-  await expect(page.getByLabel('Superseded by')).toHaveValue('legacy/replacement')
+  await expect(page.getByTestId('editor-superseded-by-selected')).toContainText('Replacement lesson')
   await page.getByLabel('Lifecycle').selectOption('active')
-  await page.getByLabel('Superseded by').fill('')
+  await page.getByTestId('editor-superseded-by-selected').getByRole('button').click()
   await page.getByRole('button', { name: 'Save to vault' }).click()
 
   await expect.poll(() => writes.length).toBe(2)
@@ -501,32 +511,34 @@ test('edit mode explicitly adds and removes typed relationships and sends the co
 
   await expect(
     page.getByRole('button', {
-      name: 'Remove relationship: Extends knowledge/base',
+      name: 'Remove relationship: Extends — Base lesson — knowledge',
     }),
   ).toBeVisible()
   await expect(
     page.getByRole('button', {
-      name: 'Remove relationship: See also knowledge/related',
+      name: 'Remove relationship: See also — Related lesson — knowledge',
     }),
   ).toBeVisible()
   expect(writes).toHaveLength(0)
 
   await page.getByRole('button', {
-    name: 'Remove relationship: Extends knowledge/base',
+    name: 'Remove relationship: Extends — Base lesson — knowledge',
   }).click()
 
-  const corrects = page.getByLabel('Corrects — Target stable ID')
-  await corrects.fill('knowledge/correction')
+  const corrects = page.getByLabel('Corrects — Select a LeLe')
+  await corrects.fill('Correct')
+  await expect(page.getByRole('option', { name: /Correction lesson/ })).toBeVisible()
+  await corrects.press('ArrowDown')
   await corrects.press('Enter')
 
   await expect(
     page.getByRole('button', {
-      name: 'Remove relationship: Corrects knowledge/correction',
+      name: 'Remove relationship: Corrects — Correction lesson — knowledge',
     }),
   ).toBeVisible()
   await expect(
     page.getByRole('button', {
-      name: 'Remove relationship: Extends knowledge/base',
+      name: 'Remove relationship: Extends — Base lesson — knowledge',
     }),
   ).toHaveCount(0)
 

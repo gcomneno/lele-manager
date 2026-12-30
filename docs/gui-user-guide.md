@@ -191,7 +191,7 @@ applying it is a separate explicit action.
 Lifecycle is also author-controlled. Every lesson is one of **Active**,
 **Review needed**, **Deprecated**, or **Archived**; lessons without an explicit
 canonical marker are Active. Editor exposes the lifecycle selector directly and
-an optional **Superseded by** stable-ID field. Selecting Active deliberately
+an optional **Superseded by** assisted lesson selector. Selecting Active deliberately
 clears an older non-active marker, while clearing Superseded by deliberately
 removes the canonical replacement reference. Saving remains the only action
 that writes these changes to the canonical Markdown vault. Derived signals
@@ -199,7 +199,11 @@ never perform lifecycle transitions automatically.
 
 Editor also exposes five explicit typed relationship groups: **Derives from**,
 **Corrects**, **Extends**, **Contradicts**, and **See also**. Each target is an
-existing stable LeLe ID. Add and remove actions only change the current editor
+existing stable LeLe ID internally. Type part of a title, topic or editorial
+code (when available), then select the matching lesson with the keyboard or
+pointer. Results include distinguishing metadata, and the same selector is
+used for **Superseded by**. No trained topic model is needed. Add and remove
+actions only change the current editor
 draft; Save writes the complete desired relationship mapping through the same
 revision-aware canonical authoring boundary. No reciprocal link is created
 automatically. **Supersedes** is not a generic editable relationship:
