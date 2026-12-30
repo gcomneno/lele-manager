@@ -11,12 +11,13 @@ The format is based on **Keep a Changelog**.
 
 ## [Unreleased]
 
-## [1.14.0] - Unpublished
+## [1.14.0] - 2026-12-30
 
-Release candidate prepared from integrated main commit `3221005`.
-Native desktop first-launch qualification on macOS and Windows is explicitly
-deferred; automated native smoke does not substitute for these observations.
-Publication remains subject to successful technical qualification.
+Published on GitHub Releases with verified native packages for Linux x86_64,
+Windows x86_64 and macOS arm64. Automated packaging, normalized reproducibility,
+native smoke and provenance qualification passed. Native desktop first-launch
+qualification on macOS and Windows remains explicitly deferred; automated native
+smoke does not substitute for these observations.
 
 ### Added
 - Stable editorial codes for newly authored Vault lessons, separate from the
@@ -469,8 +470,8 @@ _See [1.2.0] — same commit tag point; version marker for milestone tracking._
 - Date parsing (YAML → JSON).
 - NaN/NaT handling in the API layer.
 
-[Unreleased]: https://github.com/gcomneno/lele-manager/compare/v1.13.0...HEAD
-[1.14.0]: https://github.com/gcomneno/lele-manager/compare/v1.13.0...3221005
+[Unreleased]: https://github.com/gcomneno/lele-manager/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/gcomneno/lele-manager/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/gcomneno/lele-manager/compare/v1.12.0...7c02a53
 [1.12.0]: https://github.com/gcomneno/lele-manager/compare/v1.11.1...v1.12.0
 [1.11.1]: https://github.com/gcomneno/lele-manager/compare/v1.11.0...v1.11.1
