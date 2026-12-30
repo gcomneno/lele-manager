@@ -31,12 +31,14 @@ async function create(
     await page.getByTestId('editor-relationships')
       .locator('summary').click()
 
-    const target = page.getByLabel('Extends — Target stable ID')
-    await target.fill(extendsId)
+    const target = page.getByLabel('Extends — Select a LeLe')
+    await target.fill('Synthetic lesson A')
+    await expect(page.getByRole('option', { name: /Synthetic lesson A/ })).toBeVisible()
+    await target.press('ArrowDown')
     await target.press('Enter')
 
     await expect(page.getByRole('button', {
-      name: `Remove relationship: Extends ${extendsId}`,
+      name: /Remove relationship: Extends — Synthetic lesson A/,
     })).toBeVisible()
   }
 

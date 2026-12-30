@@ -568,12 +568,17 @@ Main endpoints include:
 - `GET /stats/summary`;
 - `GET /stats/timeline`;
 - `POST /train/topic`;
-- `POST /lessons/search`.
+- `POST /lessons/search`;
+- `POST /lesson-references`.
 
 The legacy `GET /lessons` query parameter `q` matches a literal,
 case-insensitive substring in the lesson text, including formatting punctuation.
 It does not interpret regular expressions. `POST /lessons/search`, used by
 Browse, retains its hybrid search semantics.
+
+`POST /lesson-references` provides bounded lexical title, topic and editorial
+code matching for the Editor’s assisted reference selector without a trained
+topic classifier. Existing canonical IDs remain internal.
 
 Similarity endpoints accept `explain=true` where documented to include rank,
 topic, and shared-tag metadata.

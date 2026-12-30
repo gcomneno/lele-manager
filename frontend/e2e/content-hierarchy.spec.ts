@@ -24,6 +24,11 @@ async function mockKnowledge(page: Page) {
     topics: [{ value: 'synthetic', count: 3 }], sources: [], tags: [],
   } }))
   await page.route('**/lessons/search', route => route.fulfill({ json: results }))
+  await page.route('**/lesson-references', route => {
+    const request = route.request().postDataJSON() as { ids?: string[] }
+    const references = [{ id: 'synthetic/base', title: 'Base knowledge', topic: 'synthetic' }, { id: 'synthetic/replacement', title: 'Replacement knowledge', topic: 'synthetic' }]
+    return route.fulfill({ json: references.filter(item => !request.ids || request.ids.includes(item.id)) })
+  })
   await page.route('**/lessons/synthetic%2Fhierarchy', route => route.fulfill({ json: lesson }))
 }
 
@@ -122,7 +127,7 @@ test('content precedes metadata; disclosures start collapsed and keyboard order 
   await page.keyboard.press('Space')
   await expect(relationships).toHaveAttribute('open', '')
   await page.keyboard.press('Tab')
-  await expect(page.getByLabel('Derives from — Target stable ID')).toBeFocused()
+  await expect(page.getByLabel('Derives from — Select a LeLe')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Space')
   await page.keyboard.press('Tab')
@@ -153,11 +158,11 @@ test('all hydrated and edited metadata survives disclosure transitions and close
     await expect(page.getByLabel('Lifecycle', { exact: true })).toHaveValue('deprecated')
     await expect(page.getByLabel('Date', { exact: true })).toHaveValue('2026-01-02')
     await expect(page.getByLabel('Review interval (days)')).toHaveValue('180')
-    await expect(page.getByRole('textbox', { name: 'Superseded by', exact: true })).toHaveValue('synthetic/replacement')
+    await expect(page.getByTestId('editor-superseded-by-selected')).toContainText('Replacement knowledge')
     await page.getByLabel('Importance', { exact: true }).selectOption('5')
     await advanced.locator('summary').click()
     await relationships.locator('summary').click()
-    await expect(page.getByRole('button', { name: 'Remove relationship: Extends synthetic/base' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Remove relationship: Extends — Base knowledge — synthetic' })).toBeVisible()
     await relationships.locator('summary').click()
   }
   await page.getByRole('button', { name: 'Save to vault', exact: true }).click()
@@ -355,14 +360,14 @@ test('new disclosure labels localize without changing draft content or disclosur
   const advanced = page.getByTestId('editor-advanced-metadata')
   await expect(advanced.locator('summary')).toHaveText('Advanced metadata')
   await advanced.locator('summary').click()
-  await expect(page.getByRole('textbox', { name: 'Superseded by', exact: true })).toHaveAccessibleDescription(
+  await expect(page.getByRole('combobox', { name: 'Superseded by', exact: true })).toHaveAccessibleDescription(
     'Optional. The target must be an existing LeLe and must not create a supersession cycle.',
   )
   await expect(page.getByRole('spinbutton', { name: 'Review interval (days)', exact: true })).toHaveAccessibleDescription(
     'Optional. Empty uses the 365-day default; allowed range 1–3650.',
   )
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('it')
-  await expect(page.getByRole('textbox', { name: 'Sostituita da', exact: true })).toHaveAccessibleDescription(
+  await expect(page.getByRole('combobox', { name: 'Sostituita da', exact: true })).toHaveAccessibleDescription(
     'Opzionale. La destinazione deve essere una LeLe esistente e non deve creare cicli di sostituzione.',
   )
   await expect(page.getByRole('spinbutton', { name: 'Intervallo revisione (giorni)', exact: true })).toHaveAccessibleDescription(

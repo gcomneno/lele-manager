@@ -5,14 +5,14 @@ const copy = {
     related: 'New related LeLe', title: 'Title', body: 'Write the lesson learned…',
     apply: 'Apply selected metadata', cancel: 'Cancel selection', save: 'Save to vault',
     review: 'Review interval (days)', importance: 'Importance',
-    relationship: 'Extends — Target stable ID', protected: 'Target already populated; preserved.',
+    relationship: 'Extends — Select a LeLe', protected: 'Target already populated; preserved.',
     draft: 'Fields applied to draft: 2', tag: 'Remove tag',
   },
   it: {
     related: 'Nuova LeLe correlata', title: 'Titolo', body: 'Scrivi la lesson learned…',
     apply: 'Applica metadati selezionati', cancel: 'Annulla selezione', save: 'Salva nel vault',
     review: 'Intervallo revisione (giorni)', importance: 'Importanza',
-    relationship: 'Estende — ID stabile destinazione', protected: 'Campo di destinazione già valorizzato; conservato.',
+    relationship: 'Estende — Seleziona una LeLe', protected: 'Campo di destinazione già valorizzato; conservato.',
     draft: 'Campi applicati alla bozza: 1', tag: 'Rimuovi tag',
   },
 }
@@ -75,6 +75,8 @@ for (const [locale, width] of [['en',1280], ['it',320]] as const) {
       await page.getByTestId('editor-relationships').locator('summary').click()
       const rel = page.getByLabel(labels.relationship, { exact: true })
       await rel.fill(sourceId)
+      await expect(page.getByRole('option', { name: /Synthetic inheritance source/ })).toBeVisible()
+      await rel.press('ArrowDown')
       await rel.press('Enter')
       if (locale === 'en') {
         await box('topic').focus()

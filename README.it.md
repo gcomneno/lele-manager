@@ -547,12 +547,17 @@ Gli endpoint principali comprendono:
 - `GET /stats/summary`;
 - `GET /stats/timeline`;
 - `POST /train/topic`;
-- `POST /lessons/search`.
+- `POST /lessons/search`;
+- `POST /lesson-references`.
 
 Il parametro `q` dell’endpoint legacy `GET /lessons` cerca una sottostringa
 letterale nel testo della lezione, senza distinzione tra maiuscole e minuscole,
 inclusa la punteggiatura di formattazione. Non interpreta espressioni regolari.
 `POST /lessons/search`, usato da Browse, mantiene la ricerca ibrida.
+
+`POST /lesson-references` offre una ricerca lessicale limitata per titolo, topic
+e codice editoriale nel selettore assistito dell’Editor, senza un classificatore
+dei topic addestrato. Gli ID canonici esistenti restano interni.
 
 Gli endpoint di similarità accettano `explain=true`, dove documentato, per
 includere rank, topic e metadati sui tag condivisi.

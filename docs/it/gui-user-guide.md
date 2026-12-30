@@ -200,7 +200,7 @@ topic solo dopo una verifica esplicita; applicarlo richiede un’azione distinta
 Anche il lifecycle è controllato dall’utente. Ogni LeLe è **Attiva**, **Da
 rivedere**, **Deprecata** oppure **Archiviata**; una LeLe priva di marker
 canonico esplicito è Attiva. L’Editor espone direttamente il selettore dello
-stato e il campo opzionale **Sostituita da** con ID stabile. Scegliere Attiva
+stato e il selettore assistito opzionale **Sostituita da**. Scegliere Attiva
 rimuove deliberatamente un precedente marker non attivo, mentre svuotare
 Sostituita da elimina deliberatamente il riferimento canonico alla LeLe
 sostitutiva. Solo il salvataggio scrive queste modifiche nel vault Markdown
@@ -208,7 +208,11 @@ canonico. I segnali derivati non eseguono mai transizioni lifecycle automatiche.
 
 L’Editor espone inoltre cinque gruppi di relazioni tipizzate esplicite:
 **Deriva da**, **Corregge**, **Estende**, **Contraddice** e **Vedi anche**.
-Ogni destinazione è l’ID stabile di una LeLe esistente. Le azioni di aggiunta e
+Internamente ogni destinazione è l’ID stabile di una LeLe esistente. Digita
+parte del titolo, del topic o del codice editoriale (se disponibile), quindi
+seleziona la LeLe con tastiera o puntatore. I risultati mostrano metadati
+distintivi e lo stesso selettore è usato per **Sostituita da**. Non occorre
+un modello dei topic addestrato. Le azioni di aggiunta e
 rimozione modificano soltanto la bozza corrente dell’Editor; Salva scrive la
 mappa completa desiderata attraverso lo stesso confine canonico revision-aware.
 Non viene creata automaticamente alcuna relazione reciproca. **Sostituisce**
