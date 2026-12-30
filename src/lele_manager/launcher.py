@@ -9,6 +9,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from uuid import uuid4
 import webbrowser
 from pathlib import Path
 
@@ -202,7 +203,10 @@ def main() -> int:
     port, reuses_existing_instance = resolve_launch_target(automation_port)
     base_url = f"http://{DEFAULT_HOST}:{port}"
     health_url = f"{base_url}/health"
-    app_url = f"{base_url}/app/"
+    # A previous release may have cached the unversioned entry document.
+    # A fresh launch URL bypasses that stale entry without changing the
+    # origin (and thus without resetting browser storage or preferences).
+    app_url = f"{base_url}/app/?launch={uuid4().hex}"
 
     if reuses_existing_instance:
         if browser_opening_enabled():

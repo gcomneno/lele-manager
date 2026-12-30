@@ -34,6 +34,14 @@ def test_gui_app_index(client: TestClient) -> None:
     assert "/app/favicon.svg" in resp.text
 
 
+@pytest.mark.parametrize("url", ["/app", "/app/", "/app/index.html", "/app/lessons/example", "/app/?launch=upgrade"])
+def test_gui_entry_is_not_cached_across_upgrades(client: TestClient, url: str) -> None:
+    response = client.get(url)
+    assert response.status_code == 200
+    assert 'id="app"' in response.text
+    assert response.headers["cache-control"] == "no-store"
+
+
 def test_gui_assets_served(client: TestClient) -> None:
     index = GUI_INDEX.read_text(encoding="utf-8")
     # Vite injects hashed asset paths; ensure at least one /app/assets reference exists.
@@ -42,6 +50,7 @@ def test_gui_assets_served(client: TestClient) -> None:
     asset_path = index.split("/app/assets/")[1].split('"')[0]
     resp = client.get(f"/app/assets/{asset_path}")
     assert resp.status_code == 200
+    assert resp.headers.get("cache-control") != "no-store"
 
 
 def test_packaged_brand_assets_are_served(client: TestClient) -> None:
@@ -84,3 +93,4 @@ def test_gui_route_rejects_path_traversal() -> None:
     response = route.endpoint("../../../../pyproject.toml")
 
     assert Path(response.path).resolve() == GUI_INDEX.resolve()
+    assert response.headers["cache-control"] == "no-store"

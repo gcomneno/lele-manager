@@ -84,7 +84,7 @@ A product-level launcher will be responsible for:
 3. configuring LeLe Manager runtime paths;
 4. starting the FastAPI application;
 5. waiting for the local health endpoint;
-6. opening `/app/` in the default browser;
+6. opening `/app/` in the default browser with a fresh launch query;
 7. keeping the local server alive until the application is closed.
 
 The launcher must be implemented in application code rather than duplicating
@@ -92,6 +92,14 @@ business logic in separate shell, Batch, or PowerShell implementations.
 
 OS-specific files may provide only the thin entry point required to invoke the
 packaged launcher.
+
+The launch query is non-identifying and leaves the loopback origin unchanged.
+It bypasses an entry document that may have been cached by an older release.
+The current GUI entry document is served with `Cache-Control: no-store`; the
+hash-named frontend assets retain their existing cache behavior. Existing
+browser preferences and local state are preserved. A previously cached bare
+bookmark may still require a fresh launch; the server cannot retroactively
+invalidate a response already being served from a browser's cache.
 
 ## Packaging strategy
 
