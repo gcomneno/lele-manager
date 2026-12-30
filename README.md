@@ -80,6 +80,9 @@ from GitHub Releases, extract it, and launch **LeLe-Manager**. The native
 packages for Linux, macOS, and Windows are self-contained: they do not require
 Python, Node.js, npm, a virtual environment, or a repository checkout.
 
+Native packages for v1.14.0 are limited to Linux x86_64 and Windows x86_64.
+macOS is not distributed in that version. Earlier releases remain unchanged.
+
 ### Linux: portable or user-local installed
 
 The Linux `.tar.gz` remains a portable extract-and-run release: launch
