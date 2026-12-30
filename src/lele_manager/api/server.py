@@ -6093,6 +6093,9 @@ if GUI_DIR is not None:
     @app.get("/app/{full_path:path}", include_in_schema=False)
     def gui_app(full_path: str = "") -> FileResponse:
         index = _gui_dir / "index.html"
+        # The entry document points to build-specific hashed assets. Never
+        # let HTTP heuristic caching retain it across a native app upgrade.
+        entry_headers = {"Cache-Control": "no-store"}
 
         if full_path:
             gui_root = _gui_dir.resolve()
@@ -6101,12 +6104,12 @@ if GUI_DIR is not None:
             try:
                 requested_file.relative_to(gui_root)
             except ValueError:
-                return FileResponse(index)
+                return FileResponse(index, headers=entry_headers)
 
-            if requested_file.is_file():
+            if requested_file.is_file() and requested_file != index.resolve():
                 return FileResponse(requested_file)
 
-        return FileResponse(index)
+        return FileResponse(index, headers=entry_headers)
 else:
 
     @app.get("/app", include_in_schema=False)

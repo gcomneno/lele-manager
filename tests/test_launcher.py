@@ -3,6 +3,7 @@ import threading
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -269,8 +270,16 @@ def test_main_reuses_running_lele_manager_at_preferred_origin(monkeypatch) -> No
         monkeypatch.setattr(launcher.uvicorn, "Server", UnexpectedServer)
 
         assert launcher.main() == 0
+        assert launcher.main() == 0
 
-    assert opened == [f"http://{launcher.DEFAULT_HOST}:{preferred_port}/app/"]
+    assert len(opened) == 2
+    first, second = map(urlsplit, opened)
+    for url in (first, second):
+        assert (url.scheme, url.hostname, url.port, url.path) == (
+            "http", launcher.DEFAULT_HOST, preferred_port, "/app/",
+        )
+        assert len(parse_qs(url.query)["launch"][0]) == 32
+    assert first.query != second.query
 
 
 def test_main_reuse_respects_browser_disabled_automation(monkeypatch) -> None:
