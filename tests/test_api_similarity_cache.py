@@ -51,7 +51,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
             {
                 "id": "2",
                 "text": "world",
-                "topic": "t1",
+                "topic": "t2",
                 "source": None,
                 "importance": 2,
                 "tags": None,

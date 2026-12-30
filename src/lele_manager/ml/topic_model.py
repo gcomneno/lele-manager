@@ -53,9 +53,8 @@ def train_topic_model(
     if n_classes < 2:
         raise ValueError(
             "Topic model: servono almeno 2 topic diversi per il training.\n"
-            f"Trovata 1 sola classe di topic: {unique_topics!r}.\n\n"
-            "Assegna topic più granulari (es. 'python', 'cpp', 'linux', 'writing', ...)\n"
-            "oppure rivedi l'import da vault prima di rilanciare il training."
+            f"Classi di topic disponibili: {unique_topics!r}.\n"
+            "Un Vault monotematico è valido; non occorre inventare topic per addestrare il modello."
         )
 
     pipe = build_topic_pipeline(config)

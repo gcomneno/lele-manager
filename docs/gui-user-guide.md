@@ -45,6 +45,20 @@ http://127.0.0.1:8000/app/
 Use `scripts/lele-api-refresh.sh` instead when the Markdown vault must first be
 imported and the topic model retrained.
 
+### Single-topic Vaults and the search model
+
+A Vault with one topic is valid: no additional artificial topics are required.
+The header, Dashboard and Diagnostics distinguish an unnecessary classifier,
+insufficient training data, a missing artifact, a present but not yet verified
+artifact, and an unreadable or incompatible artifact identified during use.
+Lexical Browse, metadata, authoring, and exact-only duplicate review remain
+available without a trained classifier. Similarity and near-duplicate features
+use the fitted feature pipeline and may be unavailable. System's refresh-all
+imports normally and reports an expected training skip for empty or
+single-topic data. Explicit training requires at least two valid topic classes.
+For a single-topic developer checkout, import the vault without training and
+use `scripts/lele-api-dev.sh`; the legacy refresh shell script requests training.
+
 ## GUI language
 
 LeLe Manager starts in **English** when no explicit language choice is stored.

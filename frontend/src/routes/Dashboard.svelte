@@ -1,5 +1,6 @@
 <script lang="ts">
   import { presentError } from '../lib/userErrors'
+  import { modelStateText, modelStateWarning } from '../lib/topicModelState'
   import { onMount } from 'svelte'
   import { FormStatus } from 'giadaware-ui-components'
   import {
@@ -23,6 +24,8 @@
     | 'fresh'
     | 'empty'
     | 'partial'
+    | 'single-topic'
+    | 'training-not-ready'
     | 'ready'
 
   function dashboardState(
@@ -36,9 +39,10 @@
       return 'empty'
     }
 
+    if (value.projection_exists && value.topic_model_state === 'not-needed') return 'single-topic'
+    if (value.projection_exists && value.topic_model_state === 'not-trainable') return 'training-not-ready'
     if (
-      !value.projection_exists ||
-      !value.model_exists
+      !value.projection_exists || modelStateWarning(value.topic_model_state, value.model_exists)
     ) {
       return 'partial'
     }
@@ -54,6 +58,10 @@
         return $messages.dashboardEmptyTitle
       case 'partial':
         return $messages.dashboardPartialTitle
+      case 'single-topic':
+        return $messages.dashboardSingleTopicTitle
+      case 'training-not-ready':
+        return $messages.dashboardTrainingNotReadyTitle
       case 'ready':
         return $messages.dashboardReadyTitle
     }
@@ -67,6 +75,10 @@
         return $messages.dashboardEmptyDescription
       case 'partial':
         return $messages.dashboardPartialDescription
+      case 'single-topic':
+        return $messages.dashboardSingleTopicDescription
+      case 'training-not-ready':
+        return $messages.dashboardTrainingNotReadyDescription
       case 'ready':
         return $messages.dashboardReadyDescription
     }
@@ -139,8 +151,8 @@
       <Surface>
       <span
         class="readiness-state"
-        class:is-ready={state === 'ready'}
-        class:is-warning={state !== 'ready'}
+        class:is-ready={state === 'ready' || state === 'single-topic' || state === 'training-not-ready'}
+        class:is-warning={state === 'fresh' || state === 'empty' || state === 'partial'}
       >
         {titleFor(state)}
       </span>
@@ -295,9 +307,7 @@
           {$messages.dashboardModel}
         </span>
         <strong>
-          {summary.model_exists
-            ? $messages.dashboardAvailable
-            : $messages.dashboardMissing}
+          {modelStateText(summary.topic_model_state, $messages, summary.model_exists ? $messages.dashboardAvailable : $messages.dashboardMissing)}
         </strong>
       </Surface>
 

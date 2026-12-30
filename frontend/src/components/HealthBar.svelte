@@ -3,6 +3,7 @@
   import { onMount } from 'svelte'
   import { api, type HealthResponse } from '../lib/api'
   import { messages } from '../lib/i18n'
+  import { modelStateText, modelStateWarning } from '../lib/topicModelState'
 
   let health: HealthResponse | null = $state(null)
   let error = $state('')
@@ -68,26 +69,11 @@
 
     <span class="sep">·</span>
 
-    <span
-      class="status-item"
-      class:warn={!health.has_model}
-      aria-label={`${$messages.healthModel}: ${
-        health.has_model
-          ? $messages.healthOk
-          : $messages.healthMissing
-      }`}
-    >
-      <span
-        class="dot"
-        class:ok={health.has_model}
-        class:warn={!health.has_model}
-        aria-hidden="true"
-      ></span>
-      <span>
-        {$messages.healthModel}{#if !health.has_model}
-          {' '}{$messages.healthMissing}
-        {/if}
-      </span>
+    {@const modelLabel = modelStateText(health.topic_model_state, $messages, health.has_model ? $messages.healthOk : $messages.healthMissing)}
+    {@const modelWarning = modelStateWarning(health.topic_model_state, health.has_model)}
+    <span class="status-item" class:warn={modelWarning} aria-label={`${$messages.healthModel}: ${modelLabel}`}>
+      <span class="dot" class:ok={health.topic_model_state === 'ready' || (health.topic_model_state === undefined && health.has_model)} class:warn={modelWarning} aria-hidden="true"></span>
+      <span>{$messages.healthModel}{#if modelLabel !== $messages.healthOk} {modelLabel}{/if}</span>
     </span>
   {:else}
     <span class="meta" role="status">
@@ -115,6 +101,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
+    background: var(--color-text-muted);
     display: inline-block;
   }
 

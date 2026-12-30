@@ -1,6 +1,7 @@
 export const en = {
   // Safe, actionable messages for ordinary GUI error feedback.
   userErrorServiceUnavailable: "A required service is unavailable. Check the current state and Diagnostics before retrying.",
+  userErrorModelInvalid: "The search model is unreadable or incompatible. Lexical search and exact-only duplicate review remain available.",
   userErrorModelUnavailable: "The similarity model is unavailable. Update it from System or continue without similarity.",
   userErrorUnconfirmed: "The operation could not be confirmed. Check the current state and Diagnostics before retrying.",
   userErrorInvalidInput: "Some values are invalid. Check the required fields and allowed values, then try again.",
@@ -647,6 +648,16 @@ export const en = {
   healthModel: "model",
   healthOk: "ok",
   healthMissing: "missing",
+  healthModelNotNeeded: "classifier not needed (one topic)",
+  healthModelNotTrainable: "not enough training data",
+  healthModelPresent: "present (not yet verified)",
+  healthModelInvalid: "unreadable or incompatible",
+  healthModelUnknown: "training data unavailable",
+  dashboardTrainingNotReadyTitle: "Workspace ready; training prerequisites not met",
+  dashboardTrainingNotReadyDescription: "The workspace is usable. There is not enough valid training data for the topic model.",
+  dashboardSingleTopicTitle: "Workspace ready without a topic classifier",
+  dashboardSingleTopicDescription: "A single-topic Vault is valid. Lexical search and authoring are available; model-dependent similarity is unavailable without a trained feature model.",
+  opsTrainingSkipped: "Import completed; topic training skipped: {reason}.",
   healthLoading: "health…",
 
   commonYes: "Yes",

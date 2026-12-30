@@ -5,6 +5,7 @@ import platform
 import pandas as pd
 
 from importlib.metadata import PackageNotFoundError, version
+from functools import lru_cache
 from typing import Annotated, Any, Callable, Dict, List, Literal, Mapping, NoReturn, Optional, cast
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -173,6 +174,7 @@ from lele_manager.core.deduplication import DEFAULT_MIN_SCORE, find_duplicates
 from lele_manager.core.doctor import DoctorOperationalError, check_markdown_files
 from lele_manager.core.assistant_context import render_assistant_context
 from lele_manager.core.export import search_results_to_markdown
+from lele_manager.core.vault_filesystem import assert_owned_path
 from lele_manager.core.vault import (
     build_vault_tree,
     find_markdown_paths_by_id,
@@ -850,10 +852,16 @@ class TrainResponse(BaseModel):
     topics: List[str]
 
 
+TopicTrainingState = Literal["not-needed", "not-trainable", "trainable", "unknown"]
+TopicModelState = Literal["not-needed", "not-trainable", "missing", "present", "ready", "invalid", "unknown"]
+
+
 class HealthResponse(BaseModel):
     status: str
     has_data: bool
     has_model: bool
+    topic_training_state: TopicTrainingState
+    topic_model_state: TopicModelState
 
 
 class RuntimeInfoResponse(BaseModel):
@@ -1066,6 +1074,7 @@ class DashboardSummaryResponse(BaseModel):
     vault_markdown_files: Optional[int] = None
     projection_exists: bool
     model_exists: bool
+    topic_model_state: TopicModelState
     stats: Optional["StatsSummaryResponse"] = None
     freshness: Optional[DashboardFreshnessSummary] = None
     candidates: Optional[DashboardCandidateSummary] = None
@@ -1265,6 +1274,7 @@ class BulkLessonDeleteResponse(BaseModel):
 class OpsRefreshResponse(BaseModel):
     import_result: VaultImportResponse
     train_result: Optional[TrainResponse] = None
+    training_skipped: Literal["not-needed", "not-trainable"] | None = None
 
 
 class TagCount(BaseModel):
@@ -1710,11 +1720,20 @@ def build_similarity_index(df: pd.DataFrame, context: ActiveVaultContext | None 
         if app.state.sim_index is not None and app.state.sim_index_key == key:
             return app.state.sim_index
 
-        pipeline = load_topic_model(str(model_path) if model_path else None)
-        index = LessonSimilarityIndex.from_topic_pipeline(
-            df=df, pipeline=pipeline, id_column="id"
-        )
-
+        if getattr(app.state, "sim_index_failure_key", None) == key:
+            raise HTTPException(status_code=503, detail={"code": "model_invalid", "message": "Topic model artifact is unreadable or incompatible."})
+        try:
+            pipeline = load_topic_model(str(model_path) if model_path else None)
+            index = LessonSimilarityIndex.from_topic_pipeline(
+                df=df, pipeline=pipeline, id_column="id"
+            )
+        except Exception as exc:
+            # This boundary handles failure of the local derived artifact. Do
+            # not repeatedly deserialize the same broken artifact; a new
+            # projection/model identity permits a new attempt.
+            app.state.sim_index_failure_key = key
+            raise HTTPException(status_code=503, detail={"code": "model_invalid", "message": "Topic model artifact is unreadable or incompatible."}) from exc
+        app.state.sim_index_failure_key = None
         app.state.sim_index = index
         app.state.sim_index_key = key
         return index
@@ -1755,7 +1774,12 @@ class _ProjectionSemanticSearchProvider(SemanticSearchProvider):
         if eligible_df.empty:
             return {}
 
-        index = build_similarity_index(self._df, self._context)
+        try:
+            index = build_similarity_index(self._df, self._context)
+        except HTTPException as exc:
+            if exc.status_code == 503:
+                raise SemanticSearchUnavailable from exc
+            raise
         raw_results = similar_by_text(
             eligible_df,
             query,
@@ -2233,15 +2257,74 @@ def _runtime_paths_for_api() -> List[RuntimePathResponse]:
     return output
 
 
+def _trainable_topic_rows(df: pd.DataFrame) -> pd.DataFrame:
+    if df.empty or not {"text", "topic"}.issubset(df.columns):
+        return df.iloc[:0]
+    rows = df.dropna(subset=["text", "topic"])
+    return rows.loc[(rows["text"].astype(str).str.strip() != "") & (rows["topic"].astype(str).str.strip() != "")].copy()
+
+
+def _topic_training_state(df: pd.DataFrame) -> TopicTrainingState:
+    rows = _trainable_topic_rows(df)
+    if rows.empty:
+        return "not-trainable"
+    return "not-needed" if rows["topic"].astype(str).nunique() == 1 else "trainable"
+
+
+@lru_cache(maxsize=32)
+def _projection_training_state(path: str, mtime_ns: int, size: int) -> TopicTrainingState:
+    # The stat identity invalidates the bounded cache after projection changes.
+    # Inspect only the projection; health polling must never deserialize a model.
+    try:
+        records = projection_store(Path(path)).snapshot().list()
+        return _topic_training_state(records_to_legacy_dataframe(records))
+    except (ProjectionStoreError, OSError):
+        return "unknown"
+
+
+def _health_for_paths(data_path: Path, model_path: Path) -> HealthResponse:
+    has_data = data_path.exists()
+    has_model = model_path.exists()
+    if has_data:
+        try:
+            data_stat = data_path.stat()
+            training = _projection_training_state(str(data_path), data_stat.st_mtime_ns, data_stat.st_size)
+        except OSError:
+            training = "unknown"
+    else:
+        training = "not-trainable"
+    state: TopicModelState
+    # No extra unsafe pickle loads on the health path. A nonempty artifact has
+    # only been observed until a successful training or actual index load.
+    if has_model:
+        try:
+            assert_owned_path(model_path)
+            model_stat = model_path.stat()
+            signature = (str(data_path), str(model_path), _file_mtime_ns(data_path), model_stat.st_mtime_ns)
+            failed = getattr(app.state, "sim_index_failure_key", None)
+            ready = getattr(app.state, "sim_index_key", None)
+            trained = getattr(app.state, "topic_model_trained_key", None)
+            if not model_stat.st_size or (failed is not None and failed[1:] == signature):
+                state = "invalid"
+            elif (ready is not None and ready[1:] == signature) or (trained is not None and trained[1:] == signature):
+                state = "ready"
+            else:
+                state = "present"
+        except OSError:
+            state = "invalid"
+    elif training == "trainable":
+        state = "missing"
+    else:
+        state = training
+    return HealthResponse(status="ok", has_data=has_data, has_model=has_model,
+                          topic_training_state=training, topic_model_state=state)
+
+
 def _health_from_runtime_paths(
     paths: List[RuntimePathResponse],
 ) -> HealthResponse:
     by_key = {item.key: item for item in paths}
-    return HealthResponse(
-        status="ok",
-        has_data=by_key["lesson_projection"].exists,
-        has_model=by_key["topic_model"].exists,
-    )
+    return _health_for_paths(Path(by_key["lesson_projection"].path), Path(by_key["topic_model"].path))
 
 
 @app.get("/runtime/info", response_model=RuntimeInfoResponse)
@@ -2374,6 +2457,7 @@ def dashboard_summary() -> DashboardSummaryResponse:
         vault_markdown_files=vault_markdown_files,
         projection_exists=health_state.has_data,
         model_exists=health_state.has_model,
+        topic_model_state=health_state.topic_model_state,
         stats=stats,
         freshness=freshness,
         candidates=candidates,
@@ -2381,11 +2465,7 @@ def dashboard_summary() -> DashboardSummaryResponse:
 
 
 def _health_from_context(context: ActiveVaultContext) -> HealthResponse:
-    return HealthResponse(
-        status="ok",
-        has_data=context.projection_path.exists(),
-        has_model=context.topic_model_path.exists(),
-    )
+    return _health_for_paths(context.projection_path, context.topic_model_path)
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -4451,24 +4531,21 @@ def train_topic() -> TrainResponse:
     return _train_topic_for_context(get_active_vault_context())
 
 
+class ExpectedTopicTrainingUnavailable(HTTPException):
+    def __init__(self, state: Literal["not-needed", "not-trainable"], detail: str):
+        self.training_state = state
+        super().__init__(status_code=400, detail=detail)
+
+
 def _train_topic_for_context(context: ActiveVaultContext) -> TrainResponse:
     """Train against one immutable projection/model context."""
     df = load_lessons_df(context)
-    if df.empty:
-        raise HTTPException(
-            status_code=400,
-            detail="Dataset vuoto: nessuna LeLe da usare per il training.",
-        )
-
-    # Usa solo righe addestrabili (evita topic 'nan' generato da astype(str) su NaN)
-    df_train = df.dropna(subset=["text", "topic"]).copy()
-    df_train = df_train[df_train["text"].astype(str).str.strip() != ""]
-
-    if df_train.empty:
-        raise HTTPException(
-            status_code=400,
-            detail="Nessuna riga valida per il training: servono 'text' e 'topic' non vuoti.",
-        )
+    state = _topic_training_state(df)
+    if state == "not-trainable":
+        raise ExpectedTopicTrainingUnavailable("not-trainable", "Dataset senza LeLe con text e topic validi per il training.")
+    if state == "not-needed":
+        raise ExpectedTopicTrainingUnavailable("not-needed", "Il Vault ha un solo topic: il classificatore non è necessario; servono almeno 2 topic per addestrarlo. La ricerca lessicale resta disponibile.")
+    df_train = _trainable_topic_rows(df)
 
     try:
         pipeline = train_topic_model(df_train)
@@ -4493,6 +4570,8 @@ def _train_topic_for_context(context: ActiveVaultContext) -> TrainResponse:
     _ensure_model_dir(model_path)
     save_topic_model(pipeline, str(model_path) if model_path else None)
     invalidate_similarity_cache()
+    app.state.topic_model_trained_key = _similarity_cache_key(context.projection_path, model_path, context)
+    app.state.sim_index_failure_key = None
 
     topics = sorted(df_train["topic"].astype(str).unique())
     return TrainResponse(
@@ -6066,10 +6145,14 @@ def ops_refresh(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     train_result: Optional[TrainResponse] = None
+    training_skipped = None
     if train:
-        train_result = _train_topic_for_context(context)
+        try:
+            train_result = _train_topic_for_context(context)
+        except ExpectedTopicTrainingUnavailable as exc:
+            training_skipped = exc.training_state
 
-    return OpsRefreshResponse(import_result=import_result, train_result=train_result)
+    return OpsRefreshResponse(import_result=import_result, train_result=train_result, training_skipped=training_skipped)
 
 
 @app.get("/stats/summary", response_model=StatsSummaryResponse)

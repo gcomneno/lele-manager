@@ -1,5 +1,6 @@
 <script lang="ts">
   import { presentError, presentDoctorError } from '../lib/userErrors'
+  import { modelStateText, modelStateWarning } from '../lib/topicModelState'
   import {
     api,
     type HealthResponse,
@@ -91,9 +92,7 @@
             dataset: health.has_data
               ? $messages.opsPresent
               : $messages.opsMissing,
-            model: health.has_model
-              ? $messages.opsPresent
-              : $messages.opsMissing,
+            model: modelStateText(health.topic_model_state, $messages, health.has_model ? $messages.opsPresent : $messages.opsMissing),
           },
         ),
       )
@@ -155,6 +154,7 @@
           ),
         )
       }
+      if (res.training_skipped) pushLog(formatMessage($messages.opsTrainingSkipped, { reason: modelStateText(res.training_skipped, $messages, '') }))
       trainResult = res.train_result ?? null
       await refreshHealth()
     } catch (e) {
@@ -381,14 +381,14 @@
       </div>
       <div>
         <span class="label">{$messages.opsSearchModel}</span>
-        <strong class={health?.has_model ? 'ok' : 'warn'}>{health?.has_model ? $messages.healthOk : $messages.healthMissing}</strong>
+        <strong class:warn={health && modelStateWarning(health.topic_model_state, health.has_model)}>{modelStateText(health?.topic_model_state, $messages, health?.has_model ? $messages.healthOk : $messages.healthMissing)}</strong>
       </div>
     </div>
 
     <div class="actions maintenance-actions">
       <button class="btn" onclick={refreshHealth} disabled={loadingHealth}>{$messages.opsRefreshStatus}</button>
       <button class="btn" onclick={vaultImport} disabled={importing}>{$messages.opsRefreshVault}</button>
-      <button class="btn btn-primary" onclick={train} disabled={training}>
+      <button class="btn btn-primary" onclick={train} disabled={training || health?.topic_training_state === 'not-needed' || health?.topic_training_state === 'not-trainable'}>
         {training
           ? $messages.opsUpdatingModel
           : $messages.opsUpdateModel}
