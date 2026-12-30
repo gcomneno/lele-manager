@@ -11,6 +11,55 @@ The format is based on **Keep a Changelog**.
 
 ## [Unreleased]
 
+## [1.14.0] - Unpublished
+
+Release candidate prepared from integrated main commit `3221005`.
+Native desktop first-launch qualification on macOS and Windows is explicitly
+deferred; automated native smoke does not substitute for these observations.
+Publication remains subject to successful technical qualification.
+
+### Added
+- Stable editorial codes for newly authored Vault lessons, separate from the
+  canonical lesson ID, with persisted issuance provenance and monotonic
+  history across supported authoring, backup, restore, import and transfer
+  flows. Legacy records are not migrated (#288, #294, #295).
+- Selective metadata inheritance into related drafts: explicitly apply only
+  eligible empty fields, preserving populated defaults, draft identity,
+  manually established relationships and the source lesson (#289, #300).
+
+### Changed
+- Prioritize lesson authoring content and search results in the GUI (#281).
+- Improve Vault layout, transfer lesson selection, form ergonomics and
+  accessible in-flow return to top (#283, #285, #297).
+- Select and filter multiple authoring tags explicitly, preserving normalization
+  and explicit Save semantics (#290, #299).
+- Pin native-release workflow actions to immutable commit references (#282).
+
+### Fixed
+- Legacy lesson search treats formatting characters literally in
+  case-insensitive substring matching (#284, #296).
+- Create-only canonical lesson authoring avoids overwriting an existing lesson;
+  collision and partial refresh outcomes remain explicit (#291).
+- GUI errors and bounded recovery details use localized, allowlisted messages
+  while preserving canonical and derived outcome distinctions (#287, #298).
+- Preserve the explicit CSR matrix return contract and remove the unused
+  Matplotlib development dependency (#291).
+
+### Security
+- Update frozen native-build certifi and setuptools and the frontend DOMPurify
+  dependency to remediate reported dependency findings (#293).
+- Update development-only Vite and source-map-js; align the locked Rolldown
+  patch family (#301). These changes do not modify any previously published
+  immutable release.
+
+### Compatibility
+- No migration of legacy editorial records is performed. Canonical Markdown and
+  stable lesson identity remain authoritative; inherited metadata requires
+  explicit user action.
+- Persistent user data remains outside native installation bundles.
+- Native desktop qualification remains separate from automated packaging,
+  reproducibility, provenance and smoke-test evidence.
+
 ## [1.13.0] - 2026-10-20
 
 Published on GitHub Releases and PyPI.
@@ -420,7 +469,8 @@ _See [1.2.0] — same commit tag point; version marker for milestone tracking._
 - Date parsing (YAML → JSON).
 - NaN/NaT handling in the API layer.
 
-[Unreleased]: https://github.com/gcomneno/lele-manager/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/gcomneno/lele-manager/compare/v1.13.0...HEAD
+[1.14.0]: https://github.com/gcomneno/lele-manager/compare/v1.13.0...3221005
 [1.13.0]: https://github.com/gcomneno/lele-manager/compare/v1.12.0...7c02a53
 [1.12.0]: https://github.com/gcomneno/lele-manager/compare/v1.11.1...v1.12.0
 [1.11.1]: https://github.com/gcomneno/lele-manager/compare/v1.11.0...v1.11.1

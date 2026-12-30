@@ -6,7 +6,7 @@ authors:
   - family-names: "Cicellyn Comneno"
     given-names: "Giancarlo"
 # Unpublished candidate: no release date or version-specific DOI is assigned.
-version: "1.13.0"
+version: "1.14.0"
 repository-code: "https://github.com/gcomneno/lele-manager"
 url: "https://github.com/gcomneno/lele-manager"
 license: MIT
