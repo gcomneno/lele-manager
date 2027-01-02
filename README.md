@@ -6,6 +6,8 @@
 [![CI](https://github.com/gcomneno/lele-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/gcomneno/lele-manager/actions/workflows/ci.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23037236.svg)](https://doi.org/10.5281/zenodo.23037236)
 
+![LeLe Manager: Browse screen](docs/images/gui/browse.png)
+
 LeLe Manager is an end-to-end local-first system for collecting, validating,
 searching, and reusing textual lesson learned records.
 
